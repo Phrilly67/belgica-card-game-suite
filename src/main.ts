@@ -1,12 +1,12 @@
 import './ui/style.css';
-import { loadInstalledDecks } from './decks/registry';
+import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
 import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
-import { onSettings, settings } from './ui/settings';
+import { onSettings, settings, update } from './ui/settings';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -43,6 +43,9 @@ const nav: Nav = {
 
 void (async () => {
   await loadInstalledDecks();
+  // a saved deck that is no longer installed falls back to the default collection
+  if (getDeck(settings().deck).id !== settings().deck) update({ deck: 'christmas-v1', back: 'midnight-star' });
+  preloadDeck(settings().deck);
   const code = new URLSearchParams(location.search).get('join');
   if (code) nav.go('join', { code: code.toUpperCase().slice(0, 4) });
   else nav.go('home');

@@ -1,7 +1,8 @@
 // SpriteLayer: one persistent DOM element per card, positioned only with transform (GPU-composited).
 // Moving a card = changing its target transform; CSS transitions do the tweening, so a state change
 // animates with no per-frame JavaScript. This is the core of the "smooth on iPhone" strategy.
-import { backUrl, faceUrl } from '../decks/registry';
+import { RANK_LABEL, SUIT_SYMBOL, Suit } from '../core/cards';
+import { backUrl, faceUrl, getDeck } from '../decks/registry';
 import { h } from './dom';
 import { settings } from './settings';
 
@@ -35,7 +36,15 @@ export class SpriteLayer {
   deck = settings().deck;
   back = settings().back;
 
-  constructor(readonly root: HTMLElement) {}
+  constructor(readonly root: HTMLElement) {
+    this.applyDeckStyle();
+  }
+
+  private applyDeckStyle(): void {
+    const d = getDeck(this.deck);
+    this.root.classList.toggle('deck-img', d.kind === 'images');
+    this.root.style.setProperty('--radius', String(d.cornerRadius ?? 0.075));
+  }
 
   setSize(cw: number, ch: number): void {
     this.cw = cw;
@@ -47,11 +56,23 @@ export class SpriteLayer {
   setSkin(deck: string, back: string): void {
     this.deck = deck;
     this.back = back;
+    this.applyDeckStyle();
     for (const e of this.map.values()) this.skin(e);
   }
 
   private skin(e: Entry): void {
     if (e.cardId) e.faceEl.style.backgroundImage = `url("${faceUrl(this.deck, e.cardId)}")`;
+    // readable index tab for artwork whose own corner index is too small on a phone
+    const big = settings().bigIndex && getDeck(this.deck).indexSize === 'small' && /^\d+[SHDC]$/.test(e.cardId);
+    if (big) {
+      const suit = e.cardId.slice(-1) as Suit;
+      e.faceEl.dataset.r = RANK_LABEL[parseInt(e.cardId, 10)];
+      e.faceEl.dataset.s = SUIT_SYMBOL[suit];
+      e.faceEl.classList.toggle('red', suit === 'H' || suit === 'D');
+    } else {
+      delete e.faceEl.dataset.r;
+      delete e.faceEl.dataset.s;
+    }
     e.backEl.style.backgroundImage = `url("${backUrl(this.deck, this.back)}")`;
   }
 

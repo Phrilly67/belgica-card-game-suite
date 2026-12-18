@@ -15,15 +15,19 @@ export interface DeckManifest {
   backs: { id: string; name: string; file?: string }[];
   defaultBack: string;
   suggestedEnvironment?: string;
+  /** corner radius of the artwork as a fraction of card width (default 0.075) */
+  cornerRadius?: number;
+  /** 'small' = the art's own corner index is too small to read on overlapped phone cards */
+  indexSize?: 'small' | 'normal';
 }
 
 export const PROCEDURAL_DECK: DeckManifest = {
   id: 'christmas-placeholder',
-  name: 'Belgica Christmas (placeholder)',
-  tagline: 'Code-drawn stand-in while the V1 artwork is imported',
+  name: 'Belgica Ivory',
+  tagline: 'Code-drawn, extra readable, always available offline',
   version: '0.1.0',
   kind: 'procedural',
-  status: 'placeholder',
+  status: 'final',
   backs: PROCEDURAL_BACKS.map((b) => ({ id: b.id, name: b.name })),
   defaultBack: 'midnight-gold',
   suggestedEnvironment: 'chalet'
@@ -78,6 +82,23 @@ export function faceUrl(deckId: string, cardId: string): string {
   let u = uriCache.get(key);
   if (!u) uriCache.set(key, (u = svgUri(faceSvg(cardId))));
   return u;
+}
+
+const preloaded = new Set<string>();
+/** Decode every face and back in the background so dealing never shows a card popping in. */
+export function preloadDeck(deckId: string): void {
+  const d = getDeck(deckId);
+  if (d.kind !== 'images' || preloaded.has(d.id)) return;
+  preloaded.add(d.id);
+  const urls = [...ALL_FACE_IDS.map((id) => faceUrl(d.id, id)), ...d.backs.map((b) => backUrl(d.id, b.id))];
+  let i = 0;
+  const next = (): void => {
+    const batch = urls.slice(i, i + 6);
+    i += 6;
+    if (!batch.length) return;
+    Promise.all(batch.map((u) => { const im = new Image(); im.src = u; return im.decode().catch(() => undefined); })).then(next);
+  };
+  next();
 }
 
 export function backUrl(deckId: string, backId: string): string {

@@ -1,6 +1,6 @@
 // Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
 import { PERSONALITIES } from '../games/rummy/ai';
-import { backUrl, faceUrl, getDeck, listDecks } from '../decks/registry';
+import { backUrl, faceUrl, getDeck, listDecks, preloadDeck } from '../decks/registry';
 import { Screen, h } from './dom';
 import { ENVIRONMENTS, Environment } from './env';
 import { Nav } from './nav';
@@ -22,7 +22,7 @@ const header = (nav: Nav, title: string, back: Parameters<Nav['go']>[0] = 'games
 const fanIds = ['1S', '13H', '12D', '11C', 'JK1'];
 const fan = (deck: string): HTMLElement =>
   h('div', { class: 'hero-fan' }, ...fanIds.map((id, i) => {
-    const c = h('div', { class: 'hc', style: `transform:rotate(${(i - 2) * 14}deg);animation-delay:${i * -0.9}s;background-image:url("${faceUrl(deck, id)}")` });
+    const c = h('div', { class: 'hc', style: `transform:rotate(${(i - 2) * 14}deg);animation-delay:${i * -0.9}s;background-image:url("${faceUrl(deck, id)}");border-radius:${Math.round(86 * (getDeck(deck).cornerRadius ?? 0.09))}px` });
     return c;
   }));
 
@@ -119,11 +119,11 @@ export function mountDecks(nav: Nav): Screen {
       h('div', { class: 'deckview' }, ...fanIds.map((id) => h('div', { class: 'dc', style: `background-image:url("${faceUrl(d.id, id)}")` }))),
       h('div', { style: 'text-align:center' },
         h('h3', { style: 'font:700 22px var(--serif);color:var(--gold);margin:0' }, d.name),
-        h('div', { class: 'muted' }, d.tagline), h('div', { style: 'margin-top:8px' }, ...(d.status === 'placeholder' ? [h('span', { class: 'pill-warn' }, 'Placeholder art · V1 import pending')] : []))),
+        h('div', { class: 'muted' }, d.tagline), h('div', { style: 'margin-top:8px' }, ...(d.status === 'placeholder' ? [h('span', { class: 'pill-warn' }, 'Placeholder art')] : []))),
       h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Card back'),
       h('div', { class: 'swatches' }, ...d.backs.map((b) => h('div', { class: `swatch${s.back === b.id ? ' on' : ''}`, title: b.name, style: `background-image:url("${backUrl(d.id, b.id)}")`, onclick: () => { update({ back: b.id }); } }))),
       ...(listDecks().length > 1 ? [h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Collections')] : []),
-      ...(listDecks().length > 1 ? listDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => update({ deck: x.id, back: x.defaultBack }) }, x.name)) : []),
+      ...(listDecks().length > 1 ? listDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => { preloadDeck(x.id); update({ deck: x.id, back: x.defaultBack }); } }, x.name)) : []),
       h('div', { class: 'eyebrow', style: 'margin-top:24px;text-align:left' }, 'Atmosphere'),
       ...ENVIRONMENTS.map((e) => h('button', { class: `tile ${s.env === e.id ? '' : ''}`, style: `display:block;width:100%;margin-top:8px;${s.env === e.id ? 'border-color:var(--gold);box-shadow:0 0 14px rgba(230,205,138,.35)' : ''}`, onclick: () => update({ env: e.id }) }, h('h3', {}, e.name), h('div', { class: 'muted' }, e.blurb))),
       h('p', { class: 'note', style: 'margin:18px auto' }, 'More collections (Belgian Royal, Flemish Renaissance, Bruges, Art Nouveau, Arctic, Fantasy, Classic) plug in as asset folders — no game code changes.'));
@@ -137,7 +137,7 @@ export function mountDecks(nav: Nav): Screen {
 export function mountSettings(nav: Nav): Screen {
   const { root, env } = shell();
   const body = h('div', { class: 'page scroll' });
-  const sw = (label: string, hint: string, key: 'reduceMotion' | 'lowPower' | 'jester') =>
+  const sw = (label: string, hint: string, key: 'reduceMotion' | 'lowPower' | 'jester' | 'bigIndex') =>
     h('div', { class: 'field' }, h('div', {}, label, h('small', {}, hint)),
       h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: settings()[key], onchange: (e: Event) => update({ [key]: (e.target as HTMLInputElement).checked } as Partial<Settings>) }), h('i')));
   const vol = (label: string, key: 'vSfx' | 'vAmbient' | 'vMusic' | 'vCelebration') =>
@@ -148,6 +148,7 @@ export function mountSettings(nav: Nav): Screen {
     sw('Reduce motion', 'Shorter card moves, no confetti, still backdrops', 'reduceMotion'),
     sw('Low-power mode', 'No ambient animation, lighter shadows (older phones)', 'lowPower'),
     sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
+    sw('Large corner index', 'Bigger rank & suit on illustrated decks, for small screens', 'bigIndex'),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Volume'),
     vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music (coming)', 'vMusic'), vol('Celebrations', 'vCelebration'),
     h('p', { class: 'note', style: 'margin:18px 0' }, 'Card sounds are synthesised in the app. Recorded shuffles, ambience and music will use the same four volume channels.'));
