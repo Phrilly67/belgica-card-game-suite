@@ -13,7 +13,9 @@ html, body {
   overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
 }
-html, body, #app, .screen, .btn, .tile, .seg button { touch-action: manipulation; }
+html, body, #app, .screen, .btn, .tile, .seg button, .overlay, .panel { touch-action: manipulation; }
+/* iPhone zooms into any field with text under 16px: keep every field at 16px or more */
+input, select, textarea { font-size: max(16px, 1em) !important; }
 #app { position: fixed; inset: 0; height: 100vh; height: 100dvh; }
 .reduce { --move: 90ms; --flip: 1ms; }
 
@@ -247,3 +249,18 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .envtile { display: flex !important; gap: 12px; align-items: center; width: 100%; margin-top: 8px; padding: 10px; }
 .envtile img { width: 64px; height: 96px; object-fit: cover; border-radius: 8px; flex: none; }
 .envtile.on { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 205, 138, .35); }
+
+/* ----- gilded frame on every screen ----- */
+.env .frame { position: absolute; inset: calc(env(safe-area-inset-top) + 4px) calc(env(safe-area-inset-right) + 4px) calc(env(safe-area-inset-bottom) + 4px) calc(env(safe-area-inset-left) + 4px); pointer-events: none; }
+.env .frame::before { content: ''; position: absolute; inset: 3px; border: 1.6px solid rgba(214, 178, 96, .75); border-radius: 14px; box-shadow: inset 0 0 0 4px rgba(10, 16, 32, .25), inset 0 0 0 5px rgba(214, 178, 96, .35), 0 0 6px rgba(0, 0, 0, .5); }
+.env .frame i { position: absolute; width: clamp(76px, 22vmin, 124px); aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23f6e2a2%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23cfa449%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%238d6a22%22/%3E%3C/linearGradient%3E%3Cfilter%20id%3D%22s%22%3E%3CfeDropShadow%20dx%3D%220%22%20dy%3D%221%22%20stdDeviation%3D%221%22%20flood-color%3D%22%23000%22%20flood-opacity%3D%22.6%22/%3E%3C/filter%3E%3C/defs%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-linecap%3D%22round%22%20filter%3D%22url%28%23s%29%22%3E%3Cpath%20d%3D%22M7%20120V20Q7%207%2020%207H120%22%20stroke-width%3D%222.6%22/%3E%3Cpath%20d%3D%22M14%20120V27Q14%2014%2027%2014H120%22%20stroke-width%3D%221.1%22/%3E%3Cpath%20d%3D%22M14%2066C31%2066%2042%2055%2042%2042C42%2030%2030%2025%2023%2031C17%2036%2021%2045%2029%2043%22%20stroke-width%3D%222.2%22/%3E%3Cpath%20d%3D%22M66%2014C66%2031%2055%2042%2042%2042C30%2042%2025%2030%2031%2023C36%2017%2045%2021%2043%2029%22%20stroke-width%3D%222.2%22/%3E%3Cpath%20d%3D%22M42%2042C52%2052%2066%2056%2080%2052C70%2048%2062%2044%2056%2036%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M42%2042C52%2052%2056%2066%2052%2080C48%2070%2044%2062%2036%2056%22%20stroke-width%3D%221.6%22/%3E%3Cpath%20d%3D%22M14%2092C20%2086%2022%2080%2020%2074M92%2014C86%2020%2080%2022%2074%2020%22%20stroke-width%3D%221.4%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2242%22%20cy%3D%2242%22%20r%3D%225%22%20fill%3D%22url%28%23g%29%22%20stroke%3D%22%236e5016%22%20stroke-width%3D%22.8%22/%3E%3Cg%20transform%3D%22translate%2860%2060%29%20rotate%2845%29%22%3E%3Cpath%20d%3D%22M0%200C-5%20-9%20-15%20-10%20-19%20-3C-14%20-1%20-12%206%20-7%205C-3%209%202%207%200%200Z%22%20fill%3D%22%23245c3f%22%20stroke%3D%22%23173d29%22%20stroke-width%3D%22.6%22/%3E%3Cpath%20d%3D%22M0%200C7%20-8%2017%20-6%2019%202C14%203%2013%209%207%207C3%2011%20-2%208%200%200Z%22%20fill%3D%22%232f7650%22%20stroke%3D%22%23173d29%22%20stroke-width%3D%22.6%22/%3E%3Ccircle%20cx%3D%22-2%22%20cy%3D%222%22%20r%3D%223.6%22%20fill%3D%22%23b3202a%22/%3E%3Ccircle%20cx%3D%224%22%20cy%3D%224%22%20r%3D%223%22%20fill%3D%22%23c42a38%22/%3E%3Ccircle%20cx%3D%22-4%22%20cy%3D%227%22%20r%3D%222.6%22%20fill%3D%22%23a3202c%22/%3E%3C/g%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%; }
+.env .frame .tl { left: 0; top: 0; }
+.env .frame .tr { right: 0; top: 0; transform: scaleX(-1); }
+.env .frame .bl { left: 0; bottom: 0; transform: scaleY(-1); }
+.env .frame .br { right: 0; bottom: 0; transform: scale(-1, -1); }
+/* lacquered, gold-edged bars on the game tables */
+.screen:has(.env.table) .topbar { margin: 8px 12px 0; padding: 6px 8px; border-radius: 16px; background: linear-gradient(rgba(14, 20, 40, .82), rgba(8, 12, 26, .82)); border: 1px solid rgba(214, 178, 96, .55); box-shadow: inset 0 1px 0 rgba(246, 226, 162, .25), 0 4px 14px rgba(0, 0, 0, .45); }
+.screen:has(.env.table) .toolbar { margin: 0 12px 10px; padding: 8px; border-radius: 18px; background: linear-gradient(rgba(14, 20, 40, .82), rgba(8, 12, 26, .86)); border: 1px solid rgba(214, 178, 96, .55); box-shadow: inset 0 1px 0 rgba(246, 226, 162, .25), 0 -2px 14px rgba(0, 0, 0, .4); }
+/* engraved gold outlines for empty piles */
+.slot { border: 1.5px solid rgba(214, 178, 96, .6); background: radial-gradient(ellipse at 50% 40%, rgba(214, 178, 96, .10), rgba(6, 10, 24, .45)); box-shadow: inset 0 0 0 3px rgba(6, 10, 24, .35), inset 0 0 0 4px rgba(214, 178, 96, .3); color: rgba(230, 205, 138, .55); }
+.slot.red { color: rgba(214, 120, 120, .6); }

@@ -68,6 +68,10 @@ export class Environment {
     document.addEventListener('visibilitychange', this.vis);
   }
 
+  private frame(): HTMLElement {
+    return h('div', { class: 'frame' }, h('i', { class: 'tl' }), h('i', { class: 'tr' }), h('i', { class: 'bl' }), h('i', { class: 'br' }));
+  }
+
   private build(): void {
     this.stopSnow();
     this.ro?.disconnect();
@@ -88,6 +92,7 @@ export class Environment {
     } else if (id === 'mansion') {
       this.el.append(h('div', { class: 'candle c1' }, h('b'), h('span')), h('div', { class: 'candle c2' }, h('b'), h('span')), h('div', { class: 'vignette' }));
     } else this.el.append(h('div', { class: 'vignette' }));
+    this.el.append(this.frame());
   }
 
   private buildScene(m: SceneManifest, base: string): void {
@@ -95,7 +100,7 @@ export class Environment {
     const stage = h('div', { class: 'stage' });
     const veil = h('div', { class: 'veil', style: m.tint ? `--tint:${m.tint}` : '' });
     this.canvas = m.snow ? h('canvas', { class: 'snow full' }) : null;
-    this.el.append(stage, ...(this.canvas ? [this.canvas] : []), veil);
+    this.el.append(stage, ...(this.canvas ? [this.canvas] : []), veil, this.frame());
     const layout = (): void => {
       const W = this.el.clientWidth || innerWidth;
       const H = this.el.clientHeight || innerHeight;

@@ -20,8 +20,9 @@ function applyClasses(): void {
 }
 applyClasses();
 onSettings(applyClasses);
-// No zooming on iPhone: Safari ignores user-scalable=no, so block pinch gestures and double-tap zoom ourselves.
-for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+// No accidental zooming on iPhone (Safari ignores user-scalable=no): block double-tap zoom everywhere.
+// Pinch is left alone on menus on purpose, so if anything ever zooms the player can always pinch back out;
+// the card table itself (touch-action: none) never zooms.
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
   const now = Date.now();
@@ -29,7 +30,6 @@ document.addEventListener('touchend', (e) => {
   if (now - lastTouchEnd < 350 && !onControl) e.preventDefault(); // second tap of a double-tap: no zoom
   lastTouchEnd = now;
 }, { passive: false });
-document.addEventListener('touchmove', (e) => { if ((e as TouchEvent).touches.length > 1) e.preventDefault(); }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
 

@@ -8,7 +8,8 @@
 - Ada's card art shown untouched by default (large index tab is now opt-in).
 - Taller Klondike fan to show more of each card. Home screen redesigned over the painting.
 - Art brief for Ada: docs/briefs/ART-BRIEF-02-scenes.md.
-- No zooming on iPhone (double-tap and pinch blocked).
+- No zooming on iPhone: double-tap blocked everywhere, card table never zooms, all fields ≥16 px (no focus zoom); pinch still allowed on menus so nobody gets stuck zoomed in.
+- Ornate chrome: gilded baroque corners with holly, double gold rule around every screen, lacquered gold-edged bars on game tables, engraved gold pile outlines.
 - New home-screen icon from Ada's cards (A♠, K♥, Joker on midnight blue); `scripts/make-icons.py`.
 
 ## 0.2.0 — Ada's Christmas deck (2026-12-18)
