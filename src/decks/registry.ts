@@ -46,12 +46,13 @@ export function getDeck(id: string): DeckManifest {
 /** Discover installed image decks. Failures are silent: the placeholder deck always works offline. */
 export async function loadInstalledDecks(base = import.meta.env.BASE_URL): Promise<void> {
   try {
-    const res = await fetch(`${base}decks/index.json`, { cache: 'no-cache' });
+    const fresh = `?t=${Date.now()}`;
+    const res = await fetch(`${base}decks/index.json${fresh}`, { cache: 'no-store' });
     if (!res.ok) return;
     const ids: string[] = await res.json();
     for (const id of ids) {
       try {
-        const m = (await (await fetch(`${base}decks/${id}/manifest.json`)).json()) as DeckManifest;
+        const m = (await (await fetch(`${base}decks/${id}/manifest.json${fresh}`, { cache: 'no-store' })).json()) as DeckManifest;
         const problems = validateManifest(m);
         if (problems.length) console.warn(`[decks] ${id} skipped:`, problems);
         else decks.set(m.id, m);

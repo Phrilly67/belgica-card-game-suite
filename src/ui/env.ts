@@ -35,11 +35,12 @@ export const ENVIRONMENTS = SKETCHES;
 
 export async function loadScenes(root = import.meta.env.BASE_URL): Promise<void> {
   try {
-    const ids: string[] = await (await fetch(`${root}env/index.json`, { cache: 'no-cache' })).json();
+    const fresh = `?t=${Date.now()}`;
+    const ids: string[] = await (await fetch(`${root}env/index.json${fresh}`, { cache: 'no-store' })).json();
     await Promise.all(ids.map(async (id) => {
       try {
         const base = `${root}env/${id}/`;
-        const m = (await (await fetch(base + 'manifest.json')).json()) as SceneManifest;
+        const m = (await (await fetch(base + 'manifest.json' + fresh, { cache: 'no-store' })).json()) as SceneManifest;
         if (m.id && m.portrait?.src) scenes.set(m.id, { m, base });
       } catch { /* skip broken scene */ }
     }));

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 — Hotfix: updates always arrive (19 Dec 2026)
+- Service worker fetches pages, deck/scene lists and manifests from the network first (cache only when offline); a newly installed version takes over immediately.
+- Phones that held the removed gold deck switch to the High-Visibility deck once; the offline fallback deck is never saved as a player's choice.
+- Verified with a simulated upgrade path 0.2.0 → 0.4.0 → 0.4.1.
+
 ## 0.4.0 — High-Visibility deck (develop, preview)
 - New default deck: Belgica Christmas High-Visibility (V2): white faces, jumbo indices, four suit colours, Ruby and Evergreen snowflake backs.
 - Gold Christmas deck (V1) removed at Philip's request (still in git history). Icons regenerated from V2. Foundation outlines use the four suit colours.

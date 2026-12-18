@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Current version** | 0.4.0 (branch `release/v0.4.0`), live since 19 Dec 2026 |
+| **Current version** | 0.4.1 (branch `release/v0.4.1`), live since 19 Dec 2026 |
 | **Live (production)** | https://belgica-card-game-suite.vercel.app |
 | **Repository** | `Phrilly67/belgica-card-game-suite` — `main` = production, `develop` = next work |
 | **Vercel project** | `belgica-card-game-suite` (Vite preset, auto-deploy on push; every branch gets a preview URL) |

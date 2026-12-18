@@ -58,9 +58,10 @@ void (async () => {
   await Promise.all([loadInstalledDecks(), loadScenes()]);
   if (!hasScene(settings().env)) update({ env: defaultEnv() });
   // a saved deck that is no longer installed falls back to the default collection
-  if (getDeck(settings().deck).id !== settings().deck) {
-    const d = getDeck(defaults.deck);
-    update({ deck: d.id, back: d.defaultBack });
+  // a saved deck that is no longer installed: switch to the default deck, but only if that one actually loaded
+  // (never save the offline fallback as the player's choice because of a network hiccup)
+  if (getDeck(settings().deck).id !== settings().deck && getDeck(defaults.deck).id === defaults.deck) {
+    update({ deck: defaults.deck, back: getDeck(defaults.deck).defaultBack });
   }
   preloadDeck(settings().deck);
   const code = new URLSearchParams(location.search).get('join');
@@ -70,5 +71,11 @@ void (async () => {
 })();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded || !navigator.serviceWorker.controller) return;
+    reloaded = true;
+    location.reload(); // a new version just took over: show it now, not on the next visit
+  });
+  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => undefined));
 }
