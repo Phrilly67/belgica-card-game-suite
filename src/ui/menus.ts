@@ -1,0 +1,170 @@
+// Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
+import { PERSONALITIES } from '../games/rummy/ai';
+import { backUrl, faceUrl, getDeck, listDecks } from '../decks/registry';
+import { Screen, h } from './dom';
+import { ENVIRONMENTS, Environment } from './env';
+import { Nav } from './nav';
+import { hasSavedRummy } from './rummy';
+import { Settings, onSettings, settings, update } from './settings';
+import { getStats } from './stats';
+import { sfx } from './audio';
+
+const shell = (cls = ''): { root: HTMLElement; env: Environment } => {
+  const root = h('section', { class: `screen ${cls}` });
+  return { root, env: new Environment(root) };
+};
+const header = (nav: Nav, title: string, back: Parameters<Nav['go']>[0] = 'games'): HTMLElement =>
+  h('div', { class: 'topbar' },
+    h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go(back) }, '←'),
+    h('div', { class: 'grow' }, h('h2', { class: 'title', style: 'text-align:center' }, title)),
+    h('div', { style: 'width:44px' }));
+
+const fanIds = ['1S', '13H', '12D', '11C', 'JK1'];
+const fan = (deck: string): HTMLElement =>
+  h('div', { class: 'hero-fan' }, ...fanIds.map((id, i) => {
+    const c = h('div', { class: 'hc', style: `transform:rotate(${(i - 2) * 14}deg);animation-delay:${i * -0.9}s;background-image:url("${faceUrl(deck, id)}")` });
+    return c;
+  }));
+
+export function mountHome(nav: Nav): Screen {
+  const { root, env } = shell();
+  root.append(h('div', { class: 'center' },
+    fan(settings().deck),
+    h('div', { class: 'eyebrow' }, 'The family card table'),
+    h('h1', { class: 'logo', style: 'font-size:clamp(38px,11vw,64px);line-height:1' }, 'Belgica'),
+    h('div', { class: 'eyebrow', style: 'letter-spacing:.7em;margin-top:-6px' }, 'Cards'),
+    h('div', { class: 'stack', style: 'margin-top:18px' },
+      h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
+      h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
+      h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
+    h('p', { class: 'note', style: 'margin-top:10px' }, 'Prototype 0.1 · Klondike & Rummy playable')));
+  return { el: root, destroy: () => env.destroy() };
+}
+
+export function mountGames(nav: Nav): Screen {
+  const { root, env } = shell();
+  const saved = (k: string): boolean => { try { return !!localStorage.getItem(k); } catch { return false; } };
+  const live = (title: string, blurb: string, tag: string, go: () => void) =>
+    h('button', { class: 'tile', onclick: go }, h('span', { class: 'badge live' }, tag), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
+  const soon = (title: string, blurb: string) =>
+    h('div', { class: 'tile off' }, h('span', { class: 'badge' }, 'Soon'), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
+  const klSaved = saved('bc.klondike.v1');
+  root.append(
+    header(nav, 'Choose a game', 'home'),
+    h('div', { class: 'scroll', style: 'flex:1' },
+      h('div', { class: 'grid' },
+        live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike')),
+        live('Rummy', 'Melds, runs and lay-offs for 2–4. Computer opponents with personalities.', 'Play', () => nav.go('rummy-setup')),
+        hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true })) : null,
+        soon('Rummy 500', '2–4 players'), soon('Hearts', '4 players'), soon('Spider', 'Single player'),
+        soon('FreeCell', 'Single player'), soon('Contract Bridge', '4 players'), soon('Colour-match', 'Original shedding game')),
+      h('div', { class: 'stack', style: 'margin:0 auto 24px' },
+        h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
+        h('div', { style: 'display:flex;gap:10px' },
+          h('button', { class: 'btn', style: 'flex:1', onclick: () => nav.go('stats') }, 'Statistics'),
+          h('button', { class: 'btn', style: 'flex:1', onclick: () => nav.go('decks') }, 'Decks')))));
+  return { el: root, destroy: () => env.destroy() };
+}
+
+export function mountRummySetup(nav: Nav): Screen {
+  const { root, env } = shell();
+  let players = 3;
+  let target = 100;
+  let share = false;
+  const opp: string[] = ['oom-gaston', 'madame-eloise', 'tante-martine'];
+  const body = h('div', { class: 'page scroll' });
+  const seg = (vals: number[], cur: number, set: (n: number) => void, fmt = (n: number) => String(n)) =>
+    h('div', { class: 'seg' }, ...vals.map((v) => h('button', { class: v === cur ? 'on' : '', onclick: () => { set(v); draw(); } }, fmt(v))));
+  const draw = (): void => {
+    body.replaceChildren(
+      h('div', { class: 'field' }, h('div', {}, 'Players'), seg([2, 3, 4], players, (n) => (players = n))),
+      h('div', { class: 'field' }, h('div', {}, 'Play to', h('small', {}, 'First to reach this score wins the match')), seg([50, 100, 200], target, (n) => (target = n))),
+      ...Array.from({ length: players - 1 }, (_, i) =>
+        h('div', { class: 'seatrow' },
+          h('div', {}, h('div', {}, `Seat ${i + 2}`), h('div', { class: 'muted' }, share && opp[i] === 'open' ? 'A family member joins' : PERSONALITIES.find((p) => p.id === opp[i])?.blurb ?? '')),
+          (() => {
+            const sel = h('select', { onchange: (e: Event) => { opp[i] = (e.target as HTMLSelectElement).value; draw(); } },
+              ...(share ? [h('option', { value: 'open', selected: opp[i] === 'open' }, 'Open seat (human)')] : []),
+              ...PERSONALITIES.map((p) => h('option', { value: p.id, selected: opp[i] === p.id }, `${p.name} · ${p.level}`)));
+            return sel;
+          })())),
+      h('div', { class: 'field' }, h('div', {}, 'Family table', h('small', {}, 'Open seats for other people (browser tabs on this device in the prototype)')),
+        h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: share, onchange: (e: Event) => { share = (e.target as HTMLInputElement).checked; if (!share) opp.forEach((o, i) => { if (o === 'open') opp[i] = 'oom-gaston'; }); else opp[0] = 'open'; draw(); } }), h('i'))),
+      h('div', { class: 'stack', style: 'margin:22px auto 0' },
+        h('button', { class: 'btn primary big', onclick: () => nav.go('rummy', { mode: 'local', players, target, share, opponents: opp.slice(0, players - 1).map((o) => (o === 'open' ? '' : o)) }) }, share ? 'Open the table' : 'Deal the cards')));
+  };
+  draw();
+  root.append(header(nav, 'Rummy'), body);
+  return { el: root, destroy: () => env.destroy() };
+}
+
+export function mountJoin(nav: Nav, prefill = ''): Screen {
+  const { root, env } = shell();
+  const code = h('input', { class: 'codeinput', maxlength: '4', placeholder: 'CODE', value: prefill, autocapitalize: 'characters', autocomplete: 'off' });
+  const name = h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:220px', placeholder: 'Your name', value: 'Guest', maxlength: '20' });
+  root.append(header(nav, 'Join a table'), h('div', { class: 'center' },
+    h('p', { class: 'muted' }, 'Enter the four-letter code from the host’s screen.'), code, name,
+    h('button', { class: 'btn primary big', onclick: () => { const c = code.value.trim().toUpperCase(); if (c.length === 4) nav.go('rummy', { mode: 'remote', room: c, name: name.value.trim() || 'Guest' }); } }, 'Join'),
+    h('p', { class: 'note' }, 'Prototype: works between browser tabs on the same device. Cross-device play arrives with the Realtime milestone.')));
+  return { el: root, destroy: () => env.destroy() };
+}
+
+export function mountDecks(nav: Nav): Screen {
+  const { root, env } = shell();
+  const body = h('div', { class: 'page scroll' });
+  const draw = (): void => {
+    const s = settings();
+    const d = getDeck(s.deck);
+    body.replaceChildren(
+      h('div', { class: 'deckview' }, ...fanIds.map((id) => h('div', { class: 'dc', style: `background-image:url("${faceUrl(d.id, id)}")` }))),
+      h('div', { style: 'text-align:center' },
+        h('h3', { style: 'font:700 22px var(--serif);color:var(--gold);margin:0' }, d.name),
+        h('div', { class: 'muted' }, d.tagline), h('div', { style: 'margin-top:8px' }, ...(d.status === 'placeholder' ? [h('span', { class: 'pill-warn' }, 'Placeholder art · V1 import pending')] : []))),
+      h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Card back'),
+      h('div', { class: 'swatches' }, ...d.backs.map((b) => h('div', { class: `swatch${s.back === b.id ? ' on' : ''}`, title: b.name, style: `background-image:url("${backUrl(d.id, b.id)}")`, onclick: () => { update({ back: b.id }); } }))),
+      ...(listDecks().length > 1 ? [h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Collections')] : []),
+      ...(listDecks().length > 1 ? listDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => update({ deck: x.id, back: x.defaultBack }) }, x.name)) : []),
+      h('div', { class: 'eyebrow', style: 'margin-top:24px;text-align:left' }, 'Atmosphere'),
+      ...ENVIRONMENTS.map((e) => h('button', { class: `tile ${s.env === e.id ? '' : ''}`, style: `display:block;width:100%;margin-top:8px;${s.env === e.id ? 'border-color:var(--gold);box-shadow:0 0 14px rgba(230,205,138,.35)' : ''}`, onclick: () => update({ env: e.id }) }, h('h3', {}, e.name), h('div', { class: 'muted' }, e.blurb))),
+      h('p', { class: 'note', style: 'margin:18px auto' }, 'More collections (Belgian Royal, Flemish Renaissance, Bruges, Art Nouveau, Arctic, Fantasy, Classic) plug in as asset folders — no game code changes.'));
+  };
+  draw();
+  const off = onSettings(draw);
+  root.append(header(nav, 'Decks & atmosphere', 'home'), body);
+  return { el: root, destroy: () => { off(); env.destroy(); } };
+}
+
+export function mountSettings(nav: Nav): Screen {
+  const { root, env } = shell();
+  const body = h('div', { class: 'page scroll' });
+  const sw = (label: string, hint: string, key: 'reduceMotion' | 'lowPower' | 'jester') =>
+    h('div', { class: 'field' }, h('div', {}, label, h('small', {}, hint)),
+      h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: settings()[key], onchange: (e: Event) => update({ [key]: (e.target as HTMLInputElement).checked } as Partial<Settings>) }), h('i')));
+  const vol = (label: string, key: 'vSfx' | 'vAmbient' | 'vMusic' | 'vCelebration') =>
+    h('div', { class: 'field' }, h('div', {}, label),
+      h('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings()[key]), oninput: (e: Event) => update({ [key]: Number((e.target as HTMLInputElement).value) } as Partial<Settings>), onchange: () => sfx.place() }));
+  body.append(
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin:6px 0' }, 'Motion & performance'),
+    sw('Reduce motion', 'Shorter card moves, no confetti, still backdrops', 'reduceMotion'),
+    sw('Low-power mode', 'No ambient animation, lighter shadows (older phones)', 'lowPower'),
+    sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Volume'),
+    vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music (coming)', 'vMusic'), vol('Celebrations', 'vCelebration'),
+    h('p', { class: 'note', style: 'margin:18px 0' }, 'Card sounds are synthesised in the app. Recorded shuffles, ambience and music will use the same four volume channels.'));
+  root.append(header(nav, 'Settings', 'home'), body);
+  return { el: root, destroy: () => env.destroy() };
+}
+
+export function mountStats(nav: Nav): Screen {
+  const { root, env } = shell();
+  const s = getStats();
+  const row = (a: string, b: string) => h('div', { class: 'field' }, h('div', {}, a), h('b', {}, b));
+  const t = (n: number) => (n ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : '–');
+  root.append(header(nav, 'Statistics'), h('div', { class: 'page scroll' },
+    h('div', { class: 'eyebrow', style: 'text-align:left' }, 'Klondike'),
+    row('Games started', String(s.klondike.played)), row('Games won', String(s.klondike.won)), row('Best score', String(s.klondike.bestScore || '–')), row('Fastest win', t(s.klondike.bestTime)),
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Rummy'),
+    row('Rounds played', String(s.rummy.rounds)), row('Rounds won', String(s.rummy.roundsWon)), row('Matches won', String(s.rummy.matchesWon)),
+    h('p', { class: 'note', style: 'margin-top:18px' }, 'Stored on this device only. Family leaderboards need accounts (planned).')));
+  return { el: root, destroy: () => env.destroy() };
+}

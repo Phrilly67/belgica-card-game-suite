@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 — Milestone 1 prototype (2026-12-18)
+- Rules engines: Klondike (draw 1/3, scoring, undo, hints, auto-finish) and Rummy (2–4 players, sets/runs, ace low or high, lay-offs, scoring, multi-round matches).
+- Rummy AI with three personalities (Tante Martine, Oom Gaston, Madame Eloïse), playing only from its own seat view.
+- Host-authoritative table: per-seat redacted views, seat tokens, versioned actions (duplicate/stale protection), reconnection, snapshot/resume.
+- Transports: in-memory (tests), BroadcastChannel (same-device tabs). Supabase Realtime transport designed, not built.
+- UI: welcome, game picker, Rummy setup, family-table lobby + join by code, Klondike and Rummy tables, deck & atmosphere gallery, settings, statistics.
+- GPU-composited card sprites, drag & drop, tap-to-move, deal/flip animations, confetti, Christmas jester.
+- Three environments (Christmas Chalet, Candlelit Mansion, Classic Felt); reduce-motion and low-power modes.
+- Synthesised card sounds on a four-bus audio engine (sfx / ambient / music / celebration).
+- Procedural placeholder deck (54 faces, 2 backs); deck manifest system + `scripts/import-deck.mjs` for Ada's artwork.
+- Installable PWA (manifest, icons, offline service worker).
+- 28 automated tests.
+
+Rollback tags: `v0.0.1-engines`, `v0.0.2-net`, `v0.1.0-m1`.

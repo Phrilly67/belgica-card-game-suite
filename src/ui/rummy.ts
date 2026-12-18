@@ -1,0 +1,591 @@
+// Rummy table UI. Talks to a Controller, so the same screen serves a hosted table (you + AI/family)
+// and a remote seat. It only ever renders the RummyView it is given: it cannot see other hands.
+import { Card, SUITS } from '../core/cards';
+import { PERSONALITIES } from '../games/rummy/ai';
+import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
+import { HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
+import { BroadcastChannelTransport, MemoryHub, newRoomCode } from '../net/transport';
+import { sfx } from './audio';
+import { Screen, h } from './dom';
+import { Environment } from './env';
+import { Jester, celebrate } from './fx';
+import { Nav } from './nav';
+import { onSettings, settings } from './settings';
+import { SpriteLayer } from './sprites';
+import { mutateStats } from './stats';
+
+const SAVE = 'bc.rummy.v1';
+
+interface Controller {
+  isHost: boolean;
+  view(): RummyView | null;
+  act(a: RummyAction): string | null;
+  onChange(fn: () => void): () => void;
+  names(): string[];
+  personalities(): (string | undefined)[];
+  nextRound(): void;
+  lobby(): { room: string; seats: LobbySeat[]; canStart: boolean } | null;
+  start(): void;
+  destroy(): void;
+}
+
+class LocalController implements Controller {
+  isHost = true;
+  private token: string;
+  constructor(private host: TableHost, private room: string) {
+    this.token = host.seatLocalHuman(host.seats[0]?.name === 'Open seat' ? 'You' : host.seats[0].name, 0).token;
+  }
+  view = () => this.host.viewForSeat(0);
+  act(a: RummyAction): string | null {
+    const v = this.view();
+    return v ? this.host.actLocal(0, this.token, a, v.version) : 'No game';
+  }
+  onChange = (fn: () => void) => this.host.onChange(fn);
+  names = () => this.host.seats.map((s) => s.name);
+  personalities = () => this.host.seats.map((s) => s.personality);
+  nextRound = () => this.host.newRound();
+  lobby() {
+    return this.host.state ? null : { room: this.room, seats: this.host.lobby(), canStart: true };
+  }
+  start = () => this.host.start();
+  destroy = () => this.host.close();
+}
+
+class RemoteController implements Controller {
+  isHost = false;
+  constructor(private client: TableClient, private room: string) {}
+  view = () => this.client.view;
+  act(a: RummyAction): string | null {
+    this.client.lastError = '';
+    this.client.act(a);
+    return null;
+  }
+  onChange = (fn: () => void) => this.client.onChange(fn);
+  names = () => this.client.lobby.map((s) => s.name);
+  personalities = () => this.client.lobby.map((s) => s.personality);
+  nextRound = () => this.client.nextRound();
+  lobby() {
+    return this.client.started && this.client.view ? null : { room: this.room, seats: this.client.lobby, canStart: false };
+  }
+  start = () => undefined;
+  destroy = () => this.client.close();
+}
+
+export interface RummyParams {
+  mode?: 'local' | 'remote';
+  players?: number;
+  opponents?: string[];
+  target?: number;
+  share?: boolean;
+  resume?: boolean;
+  room?: string;
+  name?: string;
+}
+
+export function hasSavedRummy(): boolean {
+  try {
+    const raw = localStorage.getItem(SAVE);
+    if (!raw) return false;
+    const s = JSON.parse(raw) as HostSnapshot;
+    return !!s.state && s.state.phase !== 'ended';
+  } catch {
+    return false;
+  }
+}
+
+export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
+  const root = h('section', { class: 'screen' });
+  const env = new Environment(root);
+  const jester = new Jester(root);
+
+  // ---------- controller ----------
+  let ctl: Controller;
+  let room = params.room ?? newRoomCode();
+  if (params.mode === 'remote') {
+    const client = new TableClient(room, new BroadcastChannelTransport(room));
+    let token: string | undefined;
+    try { token = localStorage.getItem(`bc.seat.${room}`) ?? undefined; } catch { /* ignore */ }
+    client.onChange(() => {
+      if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
+    });
+    client.join(params.name || 'Guest', token);
+    ctl = new RemoteController(client, room);
+  } else {
+    let snap: HostSnapshot | undefined;
+    if (params.resume) {
+      try { snap = JSON.parse(localStorage.getItem(SAVE) ?? 'null') ?? undefined; } catch { snap = undefined; }
+    }
+    if (snap) room = snap.room;
+    const n = snap?.seats.length ?? params.players ?? 3;
+    const host = new TableHost(room, n, params.target ?? snap?.target ?? 100, snap);
+    host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
+    if (!snap) {
+      const ops = params.opponents ?? [];
+      host.seats[0] = { kind: 'human', name: 'You', connected: true };
+      for (let i = 1; i < n; i++) if (!params.share) host.setSeatAi(i, ops[i - 1] ?? PERSONALITIES[1].id);
+      else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
+    }
+    if (params.share) host.addChannel(new BroadcastChannelTransport(room));
+    else host.addChannel(new MemoryHub().create());
+    ctl = new LocalController(host, room);
+    if (!snap && !params.share) host.start();
+    ctl.onChange(() => {
+      try { localStorage.setItem(SAVE, JSON.stringify(host.snapshot())); } catch { /* ignore */ }
+    });
+  }
+
+  // ---------- DOM ----------
+  const oppsEl = h('div', { class: 'opps' });
+  const banner = h('div', { class: 'banner' });
+  const layerEl = h('div', { class: 'layer' });
+  const board = h('div', { class: 'board' }, layerEl);
+  const sortBtn = h('button', { class: 'btn', onclick: () => sortHand() }, '⇅ Sort');
+  const meldBtn = h('button', { class: 'btn primary', onclick: () => doMeld() }, 'Meld');
+  const discardBtn = h('button', { class: 'btn', onclick: () => doDiscard() }, 'Discard');
+  const roundEl = h('span', {});
+  const layer = new SpriteLayer(layerEl);
+  root.append(
+    h('div', { class: 'topbar' },
+      h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
+      h('div', { class: 'grow' }, h('div', { class: 'stats' }, roundEl)),
+      h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪')
+    ),
+    oppsEl, banner, board,
+    h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)
+  );
+
+  // ---------- local UI state ----------
+  let handOrder: string[] = [];
+  const selected = new Set<string>();
+  let sortMode: 'suit' | 'rank' = 'suit';
+  let L = { cw: 64, ch: 90, m: 8, W: 360, H: 500 };
+  let lastRound = -1;
+  let lastPhase = '';
+  let endShown = false;
+  let errTimer = 0;
+  let hitEls: HTMLElement[] = [];
+  const handGeom = { x0: 0, step: 30, y: 0 };
+  const pileXY = { stock: { x: 0, y: 0 }, discard: { x: 0, y: 0 } };
+  const meldRects = new Map<number, { x: number; y: number; w: number; h: number }>();
+
+  const chipXY = (seat: number): { x: number; y: number } => {
+    const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
+    const lr = layerEl.getBoundingClientRect();
+    if (!chip) return { x: L.W / 2 - L.cw / 2, y: -L.ch };
+    const r = chip.getBoundingClientRect();
+    return { x: r.left - lr.left + r.width / 2 - L.cw / 2, y: r.top - lr.top + r.height / 2 - L.ch / 2 };
+  };
+
+  function layout(): void {
+    const W = board.clientWidth;
+    const H = board.clientHeight;
+    const cw = Math.round(Math.max(48, Math.min(96, W * 0.2, H * 0.24 / 1.4)));
+    L = { cw, ch: Math.round(cw * 1.4), m: Math.max(6, Math.round(W * 0.02)), W, H };
+    layer.setSize(L.cw, L.ch);
+  }
+
+  function showError(msg: string): void {
+    sfx.error();
+    banner.className = 'banner';
+    banner.textContent = msg;
+    clearTimeout(errTimer);
+    errTimer = window.setTimeout(render, 2200);
+  }
+
+  // ---------- actions ----------
+  function act(a: RummyAction): boolean {
+    const err = ctl.act(a);
+    if (err) {
+      showError(err);
+      return false;
+    }
+    return true;
+  }
+  function doMeld(): void {
+    const ids = [...selected];
+    if (act({ t: 'meld', ids })) {
+      selected.clear();
+      sfx.meld();
+    }
+  }
+  function doDiscard(): void {
+    const id = [...selected][0];
+    if (selected.size !== 1) return;
+    if (act({ t: 'discard', id })) {
+      selected.clear();
+      sfx.place();
+    }
+  }
+  function sortHand(): void {
+    const v = ctl.view();
+    if (!v) return;
+    sortMode = sortMode === 'suit' ? 'rank' : 'suit';
+    const key = (c: Card): number => (sortMode === 'suit' ? SUITS.indexOf(c.suit) * 20 + c.rank : c.rank * 10 + SUITS.indexOf(c.suit));
+    handOrder = v.hand.slice().sort((a, b) => key(a) - key(b)).map((c) => c.id);
+    sfx.slide();
+    render();
+  }
+
+  // ---------- rendering ----------
+  function render(): void {
+    const lob = ctl.lobby();
+    const v = ctl.view();
+    if (lob || !v) return renderLobby(lob);
+    root.querySelector('.lobby')?.remove();
+    if (!L.W) layout();
+
+    const names = ctl.names();
+    const pers = ctl.personalities();
+    const me = v.me;
+    const fresh = v.round !== lastRound;
+    if (fresh) {
+      lastRound = v.round;
+      endShown = false;
+      selected.clear();
+      handOrder = [];
+      layer.clear();
+    }
+    roundEl.textContent = `Round ${v.round} · first to ${v.target}`;
+
+    // opponents
+    oppsEl.replaceChildren(
+      ...names.flatMap((nm, i) =>
+        i === me ? [] : [h('div', { class: `opp${v.turn === i && v.phase !== 'ended' ? ' turn' : ''}`, 'data-seat': String(i) },
+          h('b', {}, nm), h('span', {}, `${v.handCounts[i]} cards · ${v.scores[i]} pts`), h('div', { class: 'say' }))]
+      )
+    );
+
+    // hand order: keep what the player arranged, append new cards, drop played ones
+    const ids = new Set(v.hand.map((c) => c.id));
+    handOrder = handOrder.filter((id) => ids.has(id));
+    for (const c of v.hand) if (!handOrder.includes(c.id)) handOrder.push(c.id);
+    for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);
+    const byId = new Map(v.hand.map((c) => [c.id, c]));
+
+    const { cw, ch, m, W, H } = L;
+    const gap = Math.round(cw * 0.25);
+    const lift0 = ch * 0.3;
+    const handY0 = H - ch - m * 0.5;
+    const pilesY = v.melds.length ? m : Math.max(m, Math.round((handY0 - lift0 - ch) * 0.4));
+    pileXY.stock = { x: Math.round(W / 2 - cw - gap / 2), y: pilesY };
+    pileXY.discard = { x: Math.round(W / 2 + gap / 2), y: pilesY };
+    const lift = ch * 0.3;
+    const handY = H - ch - m * 0.5;
+    const n = v.hand.length;
+    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw) / (n - 1)) : 0;
+    const x0 = Math.round((W - (cw + step * (n - 1))) / 2);
+    Object.assign(handGeom, { x0, step, y: handY });
+
+    const keep = new Set<string>();
+    const myTurn = v.turn === me && v.phase !== 'ended';
+    const prev = (v.turn - 1 + v.players) % v.players;
+    const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; from?: { x: number; y: number; up?: boolean }; delay?: number; sel?: boolean; cardId?: string } = {}): void => {
+      keep.add(id);
+      const s = extra.s ?? 1;
+      const x = X - (cw * (1 - s)) / 2;
+      const y = Y - (ch * (1 - s)) / 2;
+      layer.place(id, { x, y, z, up, scale: s, from: extra.from, delay: extra.delay }, extra.cardId ?? id);
+      layer.el(id)?.classList.toggle('sel', !!extra.sel);
+    };
+
+    // stock pile (face-down; contents unknown to the client by design)
+    const stockLayers = Math.min(3, v.stockCount);
+    for (let i = 0; i < stockLayers; i++) put(`stock-${i}`, pileXY.stock.x - i * 1.5, pileXY.stock.y - i * 1.5, 1 + i, false, { cardId: '' });
+
+    // discard pile: last 4 visible
+    const dis = v.discard.slice(-4);
+    dis.forEach((c, i) => {
+      const fromSeat = v.phase === 'draw' ? prev : -1;
+      const from = !layer.has(c.id) && fromSeat >= 0 && fromSeat !== me ? { ...chipXY(fromSeat), up: false } : undefined;
+      put(c.id, pileXY.discard.x + (i - (dis.length - 1)) * 3, pileXY.discard.y, 10 + i, true, { from });
+    });
+
+    // melds: compact groups under the piles
+    const areaTop = pilesY + ch + m * 1.2;
+    const areaBottom = handY - lift - m;
+    let s = 0.62;
+    let layout2: { id: number; x: number; y: number; w: number; cards: Card[] }[] = [];
+    for (; s >= 0.38; s -= 0.04) {
+      const cwm = cw * s;
+      const stepM = Math.max(cwm * 0.42, 9);
+      let x = m;
+      let y = areaTop;
+      layout2 = [];
+      for (const ml of v.melds) {
+        const w = cwm + stepM * (ml.cards.length - 1);
+        if (x + w > W - m && x > m) { x = m; y += ch * s + m * 0.7; }
+        layout2.push({ id: ml.id, x, y, w, cards: ml.cards });
+        x += w + m;
+      }
+      if (y + ch * s <= areaBottom || s <= 0.4) break;
+    }
+    const cwm = cw * s;
+    const stepM = Math.max(cwm * 0.42, 9);
+    meldRects.clear();
+    layout2.forEach((g) => {
+      meldRects.set(g.id, { x: g.x, y: g.y, w: g.w, h: ch * s });
+      g.cards.forEach((c, i) => {
+        const owner = v.melds.find((mm) => mm.id === g.id)!.owner;
+        const actor = owner !== me ? owner : v.turn !== me ? v.turn : -1;
+        const from = !layer.has(c.id) && actor >= 0 && actor !== me ? { ...chipXY(actor), up: false } : undefined;
+        put(c.id, g.x + i * stepM, g.y, 100 + i, true, { s, from });
+      });
+    });
+
+    // my hand
+    handOrder.forEach((id, i) => {
+      const isNew = !layer.has(id);
+      let from: { x: number; y: number; up?: boolean } | undefined;
+      let delay = 0;
+      if (isNew) {
+        const src = fresh || lastPhase === '' ? pileXY.stock : v.drawnFromDiscard === id ? pileXY.discard : pileXY.stock;
+        from = { ...src, up: false };
+        if (fresh) delay = i * 70;
+      }
+      const sel = selected.has(id);
+      put(id, x0 + i * step, handY - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, cardId: byId.get(id)!.id });
+    });
+    layer.prune(keep);
+    if (fresh && !settings().reduceMotion) for (let i = 0; i < Math.min(6, n); i++) setTimeout(() => sfx.deal(), i * 90);
+
+    // piles: counters + glow on what you can take
+    layerEl.querySelectorAll('.counter, .slot, .meld-hit').forEach((e) => e.remove());
+    hitEls = [];
+    const slot = (x: number, y: number, label: string, cls = ''): HTMLElement => {
+      const e = h('div', { class: `slot ${cls}`, 'data-slot': label });
+      e.style.transform = `translate3d(${x}px,${y}px,0)`;
+      e.style.zIndex = '0';
+      layerEl.prepend(e);
+      return e;
+    };
+    const stockSlot = slot(pileXY.stock.x, pileXY.stock.y, 'stock');
+    const discSlot = slot(pileXY.discard.x, pileXY.discard.y, 'discard');
+    if (myTurn && v.phase === 'draw') {
+      stockSlot.classList.add('hl');
+      discSlot.classList.add('hl');
+    }
+    const counter = (x: number, y: number, t: string): void => {
+      const c = h('div', { class: 'counter' }, t);
+      c.style.left = `${x}px`;
+      c.style.top = `${y}px`;
+      layerEl.append(c);
+    };
+    counter(pileXY.stock.x + cw / 2, pileXY.stock.y + ch + 3, `${v.stockCount}`);
+    counter(pileXY.discard.x + cw / 2, pileXY.discard.y + ch + 3, `${v.discard.length}`);
+
+    // lay-off targets (glow when exactly one selected card fits)
+    const one = selected.size === 1 && myTurn && v.phase === 'play' ? byId.get([...selected][0]) : undefined;
+    for (const ml of v.melds) {
+      const r = meldRects.get(ml.id);
+      if (!r) continue;
+      const ok = !!one && canLayOff(ml, one);
+      const hit = h('div', { class: `meld-hit${ok ? ' ok' : ''}` });
+      Object.assign(hit.style, { left: `${r.x - 3}px`, top: `${r.y - 3}px`, width: `${r.w + 6}px`, height: `${r.h + 6}px`, zIndex: '900' });
+      if (ok) hit.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (act({ t: 'layoff', id: one!.id, meldId: ml.id })) { selected.clear(); sfx.meld(); } });
+      layerEl.append(hit);
+      hitEls.push(hit);
+    }
+
+    // chrome
+    const sc = [...selected].map((id) => byId.get(id)!).filter(Boolean);
+    meldBtn.toggleAttribute('disabled', !(myTurn && v.phase === 'play' && sc.length >= 3 && !!classify(sc)));
+    discardBtn.toggleAttribute('disabled', !(myTurn && v.phase === 'play' && sc.length === 1));
+    sortBtn.toggleAttribute('disabled', v.phase === 'ended');
+    if (v.phase === 'ended') banner.textContent = '', banner.className = 'banner';
+    else if (myTurn) {
+      banner.className = 'banner me';
+      banner.textContent = v.phase === 'draw' ? 'Your turn — draw a card' : 'Meld, lay off, then discard';
+    } else {
+      banner.className = 'banner';
+      banner.textContent = `${names[v.turn] ?? 'Opponent'} is thinking…`;
+    }
+
+    // opponent personality: occasional quip after a new meld
+    if (v.phase === 'play' && lastPhase === 'draw' && v.turn !== me) { /* mid-turn: nothing yet */ }
+    if (v.phase === 'draw' && lastPhase === 'play' && prev !== me && Math.random() < 0.22) {
+      const p = PERSONALITIES.find((x) => x.id === pers[prev]);
+      const line = p?.quips.meld[0];
+      const say = oppsEl.querySelector<HTMLElement>(`[data-seat="${prev}"] .say`);
+      if (say && line && v.melds.some((mm) => mm.owner === prev)) {
+        say.textContent = line;
+        say.classList.add('on');
+        setTimeout(() => say.classList.remove('on'), 2600);
+      }
+    }
+    lastPhase = v.phase;
+    if (v.phase === 'ended' && !endShown) {
+      endShown = true;
+      setTimeout(() => showEnd(v, names, pers), settings().reduceMotion ? 100 : 900);
+    }
+  }
+
+  function showEnd(v: RummyView, names: string[], pers: (string | undefined)[]): void {
+    const me = v.me;
+    const won = v.winner === me;
+    mutateStats((s) => {
+      s.rummy.rounds++;
+      if (won) s.rummy.roundsWon++;
+      if (v.matchWinner === me) s.rummy.matchesWon++;
+    });
+    if (won) {
+      sfx.win();
+      celebrate(root);
+      jester.say('Rummy! And not a speculoos crumb out of place.', true);
+    } else if (v.winner !== null) {
+      const p = PERSONALITIES.find((x) => x.id === pers[v.winner!]);
+      if (p) jester.say(`${p.name}: “${p.quips.win[0]}”`, true);
+    }
+    const title = v.winner === null ? 'Stalemate' : v.matchWinner !== null ? `${names[v.matchWinner]} wins the match!` : won ? 'You went out!' : `${names[v.winner]} went out`;
+    const rows = names.map((nm, i) => h('tr', {}, h('td', {}, i === me ? `${nm} (you)` : nm), h('td', {}, v.roundPoints[i] ? `+${v.roundPoints[i]}` : ''), h('td', {}, String(v.scores[i]))));
+    const ov = h('div', { class: 'overlay' },
+      h('div', { class: 'panel' },
+        h('div', { class: 'eyebrow' }, `Round ${v.round}`),
+        h('h2', {}, title),
+        h('table', {}, h('tr', {}, h('td', {}, 'Player'), h('td', {}, 'Round'), h('td', {}, 'Total')), ...rows),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
+          ctl.isHost
+            ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); ctl.nextRound(); } }, v.matchWinner !== null ? 'New match' : 'Next round')
+            : h('span', { class: 'muted' }, 'Waiting for the host…'))));
+    root.append(ov);
+    if (ctl.isHost) try { localStorage.removeItem(SAVE); } catch { /* ignore */ }
+  }
+
+  function renderLobby(lob: ReturnType<Controller['lobby']>): void {
+    root.querySelector('.lobby')?.remove();
+    const seats = lob?.seats ?? [];
+    const link = `${location.origin}${location.pathname}?join=${lob?.room ?? room}`;
+    const el = h('div', { class: 'overlay lobby' },
+      h('div', { class: 'panel' },
+        h('div', { class: 'eyebrow' }, 'Family table'),
+        h('div', { class: 'room' }, lob?.room ?? room),
+        h('p', { class: 'muted' }, ctl.isHost ? 'Others join with this code (Menu → Join a table).' : 'Waiting for the host to deal…'),
+        ...seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'waiting…' : s.kind === 'ai' ? 'Computer' : 'Ready'))),
+        h('p', { class: 'note' }, 'Prototype note: this connects browser tabs on the same device. Phone-to-phone play over the internet is the next milestone (needs your approval for a Supabase Realtime project).'),
+        ctl.isHost ? h('p', { class: 'note' }, link) : null,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Cancel'),
+          ctl.isHost ? h('button', { class: 'btn primary', onclick: () => ctl.start() }, 'Deal (fill empty seats with computer)') : null)));
+    root.append(el);
+  }
+
+  // ---------- input ----------
+  interface RDrag { id: string; sx: number; sy: number; offX: number; offY: number; moved: boolean; pid: number }
+  let drag: RDrag | null = null;
+  const local = (e: PointerEvent): { x: number; y: number } => {
+    const r = layerEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  layerEl.addEventListener('pointerdown', (e) => {
+    const v = ctl.view();
+    if (!v || drag) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.card');
+    const id = el?.dataset.id;
+    const myTurn = v.turn === v.me && v.phase !== 'ended';
+    if (!id) {
+      const slotEl = (e.target as HTMLElement).closest<HTMLElement>('[data-slot]');
+      if (slotEl?.dataset.slot === 'stock' && myTurn && v.phase === 'draw') { if (act({ t: 'drawStock' })) sfx.slide(); }
+      return;
+    }
+    if (id.startsWith('stock-')) {
+      if (myTurn && v.phase === 'draw' && act({ t: 'drawStock' })) sfx.slide();
+      return;
+    }
+    const top = v.discard[v.discard.length - 1];
+    if (top && id === top.id && !handOrder.includes(id)) {
+      if (myTurn && v.phase === 'draw' && act({ t: 'drawDiscard' })) sfx.slide();
+      return;
+    }
+    if (!handOrder.includes(id)) return;
+    const p = local(e);
+    const i = handOrder.indexOf(id);
+    drag = { id, sx: p.x, sy: p.y, offX: p.x - (handGeom.x0 + i * handGeom.step), offY: p.y - handGeom.y, moved: false, pid: e.pointerId };
+    layerEl.setPointerCapture(e.pointerId);
+  });
+
+  layerEl.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const p = local(e);
+    if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      layer.el(drag.id)?.classList.add('drag');
+    }
+    layer.place(drag.id, { x: p.x - drag.offX, y: p.y - drag.offY, z: 5000, up: true, instant: true });
+    // live reorder when dragging within the hand band
+    if (p.y > handGeom.y - L.ch * 0.9) {
+      const idx = Math.max(0, Math.min(handOrder.length - 1, Math.round((p.x - drag.offX - handGeom.x0) / Math.max(1, handGeom.step))));
+      const cur = handOrder.indexOf(drag.id);
+      if (idx !== cur) {
+        handOrder.splice(cur, 1);
+        handOrder.splice(idx, 0, drag.id);
+        handOrder.forEach((id, i) => {
+          if (id !== drag!.id) layer.place(id, { x: handGeom.x0 + i * handGeom.step, y: handGeom.y - (selected.has(id) ? L.ch * 0.3 : 0), z: 1000 + i, up: true });
+        });
+      }
+    }
+  });
+
+  const finish = (e: PointerEvent, cancel = false): void => {
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag;
+    drag = null;
+    layer.el(d.id)?.classList.remove('drag');
+    const v = ctl.view();
+    if (cancel || !v) return render();
+    if (!d.moved) {
+      if (selected.has(d.id)) selected.delete(d.id);
+      else selected.add(d.id);
+      sfx.select();
+      return render();
+    }
+    const p = local(e);
+    const myTurn = v.turn === v.me && v.phase === 'play';
+    // dropped onto the discard pile → discard
+    const dp = pileXY.discard;
+    if (myTurn && p.x > dp.x - L.cw * 0.4 && p.x < dp.x + L.cw * 1.4 && p.y > dp.y - L.ch * 0.2 && p.y < dp.y + L.ch * 1.3) {
+      if (act({ t: 'discard', id: d.id })) { selected.delete(d.id); sfx.place(); return; }
+    }
+    // dropped onto a meld that accepts it → lay off
+    if (myTurn) {
+      const card = v.hand.find((c) => c.id === d.id);
+      for (const ml of v.melds) {
+        const r = meldRects.get(ml.id);
+        if (card && r && p.x > r.x - 10 && p.x < r.x + r.w + 10 && p.y > r.y - 10 && p.y < r.y + r.h + 10 && canLayOff(ml, card)) {
+          if (act({ t: 'layoff', id: d.id, meldId: ml.id })) { selected.delete(d.id); sfx.meld(); return; }
+        }
+      }
+    }
+    render();
+  };
+  layerEl.addEventListener('pointerup', (e) => finish(e));
+  layerEl.addEventListener('pointercancel', (e) => finish(e, true));
+
+  // ---------- lifecycle ----------
+  (window as unknown as { __bcDebug: unknown }).__bcDebug = { rummy: () => ctl.view() };
+  const offChange = ctl.onChange(() => render());
+  const ro = new ResizeObserver(() => {
+    if (!board.clientWidth) return;
+    layout();
+    render();
+  });
+  const offSettings = onSettings((s) => layer.setSkin(s.deck, s.back));
+  requestAnimationFrame(() => {
+    layout();
+    ro.observe(board);
+    render();
+  });
+
+  return {
+    el: root,
+    destroy() {
+      offChange();
+      offSettings();
+      ro.disconnect();
+      ctl.destroy();
+      jester.destroy();
+      env.destroy();
+    }
+  };
+}

@@ -1,0 +1,129 @@
+// SpriteLayer: one persistent DOM element per card, positioned only with transform (GPU-composited).
+// Moving a card = changing its target transform; CSS transitions do the tweening, so a state change
+// animates with no per-frame JavaScript. This is the core of the "smooth on iPhone" strategy.
+import { backUrl, faceUrl } from '../decks/registry';
+import { h } from './dom';
+import { settings } from './settings';
+
+export interface Place {
+  x: number;
+  y: number;
+  z: number;
+  up: boolean;
+  scale?: number;
+  rot?: number;
+  /** spawn the sprite here first (instantly), then animate to x/y */
+  from?: { x: number; y: number; up?: boolean };
+  /** follow the pointer: no transition */
+  instant?: boolean;
+  /** stagger (ms) before this move starts, used for dealing */
+  delay?: number;
+}
+
+interface Entry {
+  el: HTMLDivElement;
+  flip: HTMLDivElement;
+  faceEl: HTMLDivElement;
+  backEl: HTMLDivElement;
+  cardId: string;
+}
+
+export class SpriteLayer {
+  private map = new Map<string, Entry>();
+  cw = 60;
+  ch = 84;
+  deck = settings().deck;
+  back = settings().back;
+
+  constructor(readonly root: HTMLElement) {}
+
+  setSize(cw: number, ch: number): void {
+    this.cw = cw;
+    this.ch = ch;
+    this.root.style.setProperty('--cw', `${cw}px`);
+    this.root.style.setProperty('--ch', `${ch}px`);
+  }
+
+  setSkin(deck: string, back: string): void {
+    this.deck = deck;
+    this.back = back;
+    for (const e of this.map.values()) this.skin(e);
+  }
+
+  private skin(e: Entry): void {
+    if (e.cardId) e.faceEl.style.backgroundImage = `url("${faceUrl(this.deck, e.cardId)}")`;
+    e.backEl.style.backgroundImage = `url("${backUrl(this.deck, this.back)}")`;
+  }
+
+  has(id: string): boolean {
+    return this.map.has(id);
+  }
+  el(id: string): HTMLDivElement | undefined {
+    return this.map.get(id)?.el;
+  }
+
+  /** `cardId` is the face to show; pass '' for a card whose face is unknown (stock, opponents). */
+  ensure(id: string, cardId = id): Entry {
+    let e = this.map.get(id);
+    if (!e) {
+      const faceEl = h('div', { class: 'face' });
+      const backEl = h('div', { class: 'back' });
+      const flip = h('div', { class: 'flip' }, backEl, faceEl);
+      const el = h('div', { class: 'card instant', 'data-id': id }, flip);
+      e = { el, flip, faceEl, backEl, cardId };
+      this.skin(e);
+      this.root.append(el);
+      this.map.set(id, e);
+    } else if (cardId && e.cardId !== cardId) {
+      e.cardId = cardId;
+      this.skin(e);
+    }
+    return e;
+  }
+
+  place(id: string, p: Place, cardId = id): void {
+    const e = this.ensure(id, cardId);
+    const el = e.el;
+    // a brand-new sprite appears exactly where it belongs instead of gliding in from the corner
+    if (!el.style.transform && !p.from) p = { ...p, from: { x: p.x, y: p.y, up: p.up } };
+    const set = (x: number, y: number, rot: number, scale: number) => {
+      el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${rot}deg) scale(${scale})`;
+    };
+    const reduce = settings().reduceMotion;
+    if (p.from) {
+      el.classList.add('instant');
+      e.flip.classList.toggle('up', p.from.up ?? false);
+      set(p.from.x, p.from.y, 0, p.scale ?? 1);
+      void el.offsetWidth; // commit the starting frame
+    }
+    if (p.instant) el.classList.add('instant');
+    else if (el.classList.contains('instant')) {
+      void el.offsetWidth;
+      el.classList.remove('instant');
+    }
+    el.style.transitionDelay = p.delay && !reduce ? `${p.delay}ms` : '0ms';
+    e.flip.style.transitionDelay = el.style.transitionDelay;
+    el.style.zIndex = String(p.z);
+    set(p.x, p.y, p.rot ?? 0, p.scale ?? 1);
+    e.flip.classList.toggle('up', p.up);
+  }
+
+  remove(id: string): void {
+    const e = this.map.get(id);
+    if (!e) return;
+    e.el.remove();
+    this.map.delete(id);
+  }
+
+  prune(keep: Set<string>): void {
+    for (const id of [...this.map.keys()]) if (!keep.has(id)) this.remove(id);
+  }
+
+  clear(): void {
+    this.prune(new Set());
+  }
+
+  ids(): string[] {
+    return [...this.map.keys()];
+  }
+}
