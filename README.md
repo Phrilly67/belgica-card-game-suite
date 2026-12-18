@@ -1,33 +1,34 @@
-# Belgica Card Game Suite
+# Belgica Cards
 
-A zero-dependency starter for building browser-based card games with Claude and publishing them on Vercel. It includes a small, playable Memory Match example that can be replaced or extended with your own rules and game modes.
+A family card table for iPhone, iPad, Android and desktop. Installable web app (PWA).
+Creative direction: Ada · Engineering: Claude · Owner: Philip Goedkoop.
 
-## Run locally
-
-Open `index.html` in a browser, or serve the project directory locally:
+**Status:** Milestone 1 prototype — Klondike and Rummy playable. See [docs/HANDOVER-M1.md](docs/HANDOVER-M1.md).
 
 ```bash
-python3 -m http.server 3000
+npm install
+npm run dev        # local dev server
+npm test           # 28 rules / AI / multiplayer tests
+npm run build      # typecheck + production build into dist/
+node scripts/import-deck.mjs Belgica-Christmas-Deck-V1.zip christmas-v1 "Belgica Christmas"
 ```
 
-Then visit [http://localhost:3000](http://localhost:3000).
+| Folder | What lives there |
+|---|---|
+| `src/core` | Cards, seeded RNG, shuffling — shared by every game |
+| `src/games/<game>` | Pure rules engine + tests (+ AI). No DOM, no network |
+| `src/net` | Transports and the host-authoritative table |
+| `src/decks` | Deck manifests, procedural placeholder deck |
+| `src/ui` | Screens, sprites, animation, audio, environments |
+| `public/decks` | Installed artwork decks (manifest + images) |
+| `supabase/` | Database schema for online play (not yet applied) |
+| `docs/` | Architecture, multiplayer, decks, roadmap, handover reports |
 
-## Build with Claude
+## Publishing (Vercel)
+The Vercel project `belgica-card-game-suite` is linked to this repository. It uses the **Vite** preset
+(`npm run build`, output `dist/`). Every push to a branch gets a preview URL; pushes to `main` go to production.
+New work goes on a branch (e.g. `develop`) and reaches `main` only with Philip's approval.
 
-Open this repository in Claude Code and describe the game you want to make. Claude should follow the project guidance in [`CLAUDE.md`](CLAUDE.md). Start by specifying the rules, player count, turn flow, and whether the game is single-player or multiplayer.
+The original Memory Match starter is kept in the git history (first commit).
 
-The starter uses plain HTML, CSS, and JavaScript so there is no package installation or build step. Keep that setup unless the project needs a framework or build tooling.
-
-## Publish with Vercel
-
-1. Push this repository to GitHub.
-2. In [Vercel](https://vercel.com/new), import `Phrilly67/belgica-card-game-suite`.
-3. Keep the framework preset as **Other**. Leave the build command and output directory blank; the app is served from the repository root.
-4. Deploy. Vercel will provide a public URL and can redeploy on every push to the connected branch.
-
-## Project files
-
-- `index.html` — app structure and game controls
-- `styles.css` — responsive visual design
-- `app.js` — example game state and interaction
-- `CLAUDE.md` — guidance for Claude Code
+Never deploy to production without Philip's approval. Releases are tagged; roll back by redeploying a tag.

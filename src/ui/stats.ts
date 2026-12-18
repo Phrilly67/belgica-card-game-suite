@@ -1,0 +1,25 @@
+export interface Stats {
+  klondike: { played: number; won: number; bestScore: number; bestTime: number };
+  rummy: { rounds: number; roundsWon: number; matchesWon: number };
+}
+const KEY = 'bc.stats.v1';
+const blank = (): Stats => ({
+  klondike: { played: 0, won: 0, bestScore: 0, bestTime: 0 },
+  rummy: { rounds: 0, roundsWon: 0, matchesWon: 0 }
+});
+export function getStats(): Stats {
+  try {
+    return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+  } catch {
+    return blank();
+  }
+}
+export function mutateStats(fn: (s: Stats) => void): void {
+  const s = getStats();
+  fn(s);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* ignore */
+  }
+}

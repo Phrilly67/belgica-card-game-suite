@@ -1,0 +1,243 @@
+// Host-authoritative Rummy table. One device (the host) owns the game state; everyone else — including
+// the host's own seat — talks to it through a Channel. Every client only ever receives viewFor(seat).
+import { randomSeed } from '../core/cards';
+import { AiLevel, PERSONALITIES, chooseAction } from '../games/rummy/ai';
+import {
+  RummyAction, RummyState, RummyView, applyAction, newRound, nextRound, viewFor
+} from '../games/rummy/engine';
+import { Channel, Msg, newId } from './transport';
+
+export type SeatKind = 'open' | 'human' | 'ai';
+export interface Seat {
+  kind: SeatKind;
+  name: string;
+  level?: AiLevel;
+  personality?: string;
+  clientId?: string;
+  token?: string; // secret that proves a client owns the seat (enables reconnection)
+  connected?: boolean;
+}
+export interface LobbySeat {
+  kind: SeatKind;
+  name: string;
+  personality?: string;
+  connected?: boolean;
+}
+
+export interface HostSnapshot {
+  room: string;
+  seats: Seat[];
+  state: RummyState | null;
+  target: number;
+}
+
+export class TableHost {
+  readonly hostId = newId();
+  state: RummyState | null = null;
+  seats: Seat[];
+  private channels: { ch: Channel; off: () => void }[] = [];
+  private listeners = new Set<() => void>();
+  private aiTimer: ReturnType<typeof setTimeout> | null = null;
+  aiDelay = 900;
+
+  constructor(readonly room: string, players: number, readonly target = 100, snapshot?: HostSnapshot) {
+    this.seats = snapshot
+      ? snapshot.seats.map((s) => ({ ...s, connected: s.kind === 'ai' }))
+      : Array.from({ length: players }, () => ({ kind: 'open' as SeatKind, name: 'Open seat' }));
+    if (snapshot) this.state = snapshot.state;
+  }
+
+  addChannel(ch: Channel): void {
+    this.channels.push({ ch, off: ch.subscribe((m) => this.handle(m)) });
+  }
+  close(): void {
+    if (this.aiTimer) clearTimeout(this.aiTimer);
+    this.channels.forEach((c) => {
+      c.off();
+      c.ch.close();
+    });
+    this.channels = [];
+  }
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  snapshot(): HostSnapshot {
+    return { room: this.room, seats: this.seats, state: this.state, target: this.target };
+  }
+
+  // ----- lobby -----
+  setSeatAi(i: number, personalityId: string): void {
+    const p = PERSONALITIES.find((x) => x.id === personalityId) ?? PERSONALITIES[1];
+    this.seats[i] = { kind: 'ai', name: p.name, level: p.level, personality: p.id, connected: true };
+    this.changed();
+  }
+  lobby(): LobbySeat[] {
+    return this.seats.map(({ kind, name, personality, connected }) => ({ kind, name, personality, connected }));
+  }
+  /** Fill still-open seats with AI opponents and deal. */
+  start(seed = randomSeed()): void {
+    let k = 0;
+    this.seats.forEach((s, i) => {
+      if (s.kind === 'open') this.setSeatAi(i, PERSONALITIES[k++ % PERSONALITIES.length].id);
+    });
+    this.state = newRound(this.seats.length, seed, 1, this.seats.length - 1, undefined, this.target);
+    this.changed();
+  }
+  newRound(): void {
+    if (this.state && this.state.phase === 'ended' && this.state.matchWinner === null) {
+      this.state = nextRound(this.state);
+      this.changed();
+    } else if (this.state && this.state.matchWinner !== null) {
+      this.state = newRound(this.seats.length, randomSeed(), 1, this.seats.length - 1, undefined, this.target);
+      this.changed();
+    }
+  }
+
+  // ----- the host's own seat (no network hop, same validation path) -----
+  /** Claim a seat for a local (same-device) human and get a handle to it. */
+  seatLocalHuman(name: string, seat = 0): { seat: number; token: string } {
+    const token = newId(24);
+    this.seats[seat] = { kind: 'human', name, clientId: this.hostId, token, connected: true };
+    this.changed();
+    return { seat, token };
+  }
+  actLocal(seat: number, token: string, action: RummyAction, version: number): string | null {
+    return this.act(seat, token, action, version);
+  }
+  viewForSeat(seat: number): RummyView | null {
+    return this.state ? viewFor(this.state, seat) : null;
+  }
+
+  // ----- message handling -----
+  private send(to: string, kind: string, data: unknown): void {
+    const m: Msg = { room: this.room, from: this.hostId, to, kind, data };
+    for (const c of this.channels) c.ch.post(m);
+  }
+
+  private handle(m: Msg): void {
+    if (m.room !== this.room || (m.to !== this.hostId && m.to !== '*')) return;
+    const d = m.data as Record<string, unknown>;
+    if (m.kind === 'join') {
+      const token = typeof d.token === 'string' ? d.token : '';
+      let i = token ? this.seats.findIndex((s) => s.token === token) : -1;
+      if (i < 0 && !this.state) i = this.seats.findIndex((s) => s.kind === 'open');
+      if (i < 0) return this.send(m.from, 'rejected', { reason: this.state ? 'Game already started' : 'Table is full' });
+      const seat = this.seats[i];
+      this.seats[i] = {
+        ...seat,
+        kind: 'human',
+        name: seat.kind === 'human' ? seat.name : String(d.name ?? 'Guest').slice(0, 20),
+        clientId: m.from,
+        token: seat.token ?? newId(24),
+        connected: true
+      };
+      this.send(m.from, 'welcome', { seat: i, token: this.seats[i].token });
+      this.changed();
+    } else if (m.kind === 'act') {
+      const i = this.seats.findIndex((s) => s.clientId === m.from);
+      if (i < 0) return this.send(m.from, 'rejected', { reason: 'Not seated' });
+      const err = this.act(i, String(d.token), d.action as RummyAction, Number(d.version));
+      if (err) this.send(m.from, 'rejected', { reason: err });
+    } else if (m.kind === 'next') {
+      if (this.seats.some((s) => s.clientId === m.from && s.token === d.token)) this.newRound();
+    }
+  }
+
+  private act(seat: number, token: string, action: RummyAction, version: number): string | null {
+    const s = this.seats[seat];
+    if (!this.state || !s || s.kind === 'open') return 'No such seat';
+    if (s.kind === 'human' && s.token !== token) return 'Bad seat token';
+    const r = applyAction(this.state, seat, action, version);
+    if (!r.ok) return r.error;
+    this.state = r.state;
+    this.changed();
+    return null;
+  }
+
+  private changed(): void {
+    if (!this.state || this.state.version === 0) this.send('*', 'lobby', { seats: this.lobby(), started: !!this.state });
+    if (this.state) {
+      this.seats.forEach((s, i) => {
+        if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId)
+          this.send(s.clientId, 'view', { view: viewFor(this.state!, i) });
+      });
+    }
+    this.listeners.forEach((f) => f());
+    this.scheduleAi();
+  }
+
+  private scheduleAi(): void {
+    if (this.aiTimer) clearTimeout(this.aiTimer);
+    this.aiTimer = null;
+    const st = this.state;
+    if (!st || st.phase === 'ended') return;
+    const seat = this.seats[st.turn];
+    if (seat?.kind !== 'ai') return;
+    const wait = st.phase === 'draw' ? this.aiDelay : Math.max(250, this.aiDelay * 0.6);
+    this.aiTimer = setTimeout(() => {
+      const cur = this.state;
+      if (!cur || cur.phase === 'ended' || this.seats[cur.turn]?.kind !== 'ai') return;
+      const act = chooseAction(viewFor(cur, cur.turn), this.seats[cur.turn].level ?? 'normal');
+      const r = applyAction(cur, cur.turn, act, cur.version);
+      if (r.ok) {
+        this.state = r.state;
+        this.changed();
+      }
+    }, wait);
+  }
+}
+
+/** Remote (or loopback) client for one seat. Holds only what the host chose to send it. */
+export class TableClient {
+  readonly clientId = newId();
+  seat = -1;
+  token = '';
+  view: RummyView | null = null;
+  lobby: LobbySeat[] = [];
+  started = false;
+  lastError = '';
+  private off: () => void;
+  private listeners = new Set<() => void>();
+  constructor(private room: string, private ch: Channel, private hostId?: string) {
+    this.off = ch.subscribe((m) => this.handle(m));
+  }
+  onChange(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  join(name: string, token?: string): void {
+    this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'join', data: { name, token } });
+  }
+  act(action: RummyAction): void {
+    if (!this.view) return;
+    this.ch.post({
+      room: this.room, from: this.clientId, to: '*', kind: 'act',
+      data: { token: this.token, version: this.view.version, action }
+    });
+  }
+  nextRound(): void {
+    this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'next', data: { token: this.token } });
+  }
+  close(): void {
+    this.off();
+    this.ch.close();
+  }
+  private handle(m: Msg): void {
+    if (m.room !== this.room || (m.to !== this.clientId && m.to !== '*')) return;
+    this.hostId = this.hostId ?? m.from;
+    const d = m.data as Record<string, any>;
+    if (m.kind === 'welcome') {
+      this.seat = d.seat;
+      this.token = d.token;
+    } else if (m.kind === 'view') {
+      this.view = d.view as RummyView;
+    } else if (m.kind === 'lobby') {
+      this.lobby = d.seats;
+      this.started = d.started;
+    } else if (m.kind === 'rejected') {
+      this.lastError = String(d.reason);
+    }
+    this.listeners.forEach((f) => f());
+  }
+}

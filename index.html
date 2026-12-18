@@ -1,60 +1,22 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f6f3eb" />
-    <meta name="description" content="Belgica Card Game Suite — a home for thoughtful little card games." />
-    <title>Belgica — Card Game Suite</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
-  </head>
-  <body>
-    <main class="page-shell">
-      <header class="topbar">
-        <a class="wordmark" href="./" aria-label="Belgica home">
-          <span class="wordmark__seal" aria-hidden="true">B</span>
-          <span>BELGICA <span class="wordmark__light">GAME ROOM</span></span>
-        </a>
-        <span class="topbar__note"><span class="live-dot" aria-hidden="true"></span> THE TABLE IS OPEN</span>
-      </header>
-
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">A LITTLE SPACE FOR PLAY</p>
-        <h1 id="page-title">Take a <em>card.</em><br />Make a moment.</h1>
-        <p class="intro__copy">A growing collection of games for curious minds and unhurried afternoons.</p>
-      </section>
-
-      <section class="game" aria-labelledby="game-title">
-        <div class="game__heading">
-          <div>
-            <p class="eyebrow">01 <span class="eyebrow__rule"></span> THE WARM-UP</p>
-            <h2 id="game-title">Memory Match</h2>
-          </div>
-          <button class="reset-button" id="reset-button" type="button">
-            <span aria-hidden="true">↻</span> New game
-          </button>
-        </div>
-
-        <div class="game__meta" aria-live="polite">
-          <p>Moves <strong id="moves-count">0</strong></p>
-          <span class="meta-divider" aria-hidden="true"></span>
-          <p>Pairs <strong id="pairs-count">0 / 6</strong></p>
-          <span class="meta-spacer"></span>
-          <p class="game__hint" id="game-status">Find all six pairs</p>
-        </div>
-
-        <div class="card-grid" id="card-grid" aria-label="Memory Match cards"></div>
-        <p class="game__footer">A small game to get us started. Your next one is yours to invent.</p>
-      </section>
-
-      <footer class="footer">
-        <span>MADE FOR THE JOY OF PLAY</span>
-        <span>BELGICA <span aria-hidden="true">✳</span> EST. 2025</span>
-      </footer>
-    </main>
-  </body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Belgica Cards</title>
+  <meta name="claude:search" content="A card game app with Klondike solitaire and Rummy against computer opponents with personalities. Ivory and gold Christmas playing cards on a festive table with fairy lights, falling snow and candlelight. Drag or tap cards to play; host a family table with a join code." />
+  <meta name="description" content="Belgica Cards — a family card table. Klondike and Rummy." />
+  <meta name="theme-color" content="#0a1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Belgica Cards" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>

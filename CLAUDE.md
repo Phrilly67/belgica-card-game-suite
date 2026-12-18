@@ -1,19 +1,24 @@
-# Claude project guidance
+# Claude project guidance — Belgica Cards
 
 ## Project intent
+Belgica Card Games: a premium, family-oriented suite of card games (Klondike and Rummy first; Rummy 500, Hearts,
+Spider, FreeCell, Bridge and an original colour-matching game to follow), installable as a PWA and published on Vercel.
+Creative direction by Ada (ChatGPT), engineering by Claude, final approval by Philip Goedkoop.
+Read `docs/HANDOVER-M1.md`, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` before starting work.
 
-This repository is a starting point for a browser-based card game suite, published as a static site on Vercel. The included Memory Match game is only an example; do not treat its rules as requirements for future games.
+## Stack
+TypeScript + Vite (no UI framework), Vitest. The starter's "no build step" rule was replaced because the suite needs
+typed, unit-tested rule engines shared with a future server referee. Keep runtime dependencies at zero unless clearly justified.
 
 ## Working agreements
-
-- Before implementing a new game, confirm or establish its rules, player count, turn flow, win/loss conditions, and whether it is local or online multiplayer. Do not invent consequential game rules without asking.
-- Prefer accessible, responsive HTML, CSS, and vanilla JavaScript. Keep the project dependency-free unless the requested features clearly benefit from a framework or other tooling.
-- Keep game state and rule handling understandable and separate from DOM rendering as the game grows.
-- Use semantic elements, keyboard-operable controls, visible focus states, and helpful accessible names/status announcements.
-- Preserve a usable mobile layout and respect reduced-motion preferences when adding animation.
-- Do not add secrets, API keys, or private player information to the repository or client-side code.
-- Update this README when setup or deployment instructions change.
+- Confirm consequential game rules with Philip/Ada before implementing a new game; don't invent them.
+- Rules engines (`src/games/*`) stay pure and DOM-free; AI only sees a seat's view; never leak hidden cards.
+- New decks are data (`public/decks/<id>/manifest.json`); never hard-code artwork in game logic.
+- Accessible controls, visible focus, mobile-first layout, respect reduced motion.
+- No secrets, keys or private player data in the repository or client code.
+- Develop on a branch; Vercel previews for testing; `main`/production only after Philip's approval. Tag every release.
+- Keep `docs/HANDOVER-*.md`, `CHANGELOG.md` and `README.md` current for Ada.
 
 ## Validation
-
-There is no build step. Check JavaScript syntax with `node --check app.js` and run the site locally with `python3 -m http.server 3000`. Test the requested game flow in a browser, including reset, invalid actions, and relevant win/loss edge cases.
+`npm install && npm test && npm run build`. Then test the game flows in a phone-sized browser (draw, invalid moves,
+undo, win/round end, reload/resume).

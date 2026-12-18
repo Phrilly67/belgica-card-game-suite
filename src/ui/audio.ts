@@ -1,0 +1,94 @@
+// Modular audio engine. Buses: sfx / ambient / music / celebration, each with its own volume.
+// M1 ships synthesised card sounds (no files, no loading). Recorded sounds, ambience and music plug into
+// the same buses later (see docs/ROADMAP.md).
+import { onSettings, settings } from './settings';
+
+let ctx: AudioContext | null = null;
+let buses: Record<'sfx' | 'ambient' | 'music' | 'celebration', GainNode> | null = null;
+let noise: AudioBuffer | null = null;
+
+function ensure(): AudioContext | null {
+  if (ctx) return ctx;
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  const mk = () => {
+    const g = ctx!.createGain();
+    g.connect(ctx!.destination);
+    return g;
+  };
+  buses = { sfx: mk(), ambient: mk(), music: mk(), celebration: mk() };
+  noise = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  applyVolumes();
+  return ctx;
+}
+function applyVolumes(): void {
+  if (!buses) return;
+  const s = settings();
+  buses.sfx.gain.value = s.vSfx;
+  buses.ambient.gain.value = s.vAmbient;
+  buses.music.gain.value = s.vMusic;
+  buses.celebration.gain.value = s.vCelebration;
+}
+onSettings(applyVolumes);
+
+/** iOS only starts audio inside a user gesture. Call from the first pointerdown. */
+export function unlockAudio(): void {
+  const c = ensure();
+  if (c && c.state === 'suspended') void c.resume();
+}
+
+function burst(opts: { freq: number; q: number; dur: number; gain: number; type?: BiquadFilterType; delay?: number }): void {
+  const c = ensure();
+  if (!c || !buses || !noise) return;
+  const t = c.currentTime + (opts.delay ?? 0);
+  const src = c.createBufferSource();
+  src.buffer = noise;
+  const f = c.createBiquadFilter();
+  f.type = opts.type ?? 'bandpass';
+  f.frequency.value = opts.freq;
+  f.Q.value = opts.q;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(opts.gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + opts.dur);
+  src.connect(f).connect(g).connect(buses.sfx);
+  src.start(t, Math.random() * 0.15, opts.dur + 0.02);
+}
+
+function tone(freq: number, dur: number, gain: number, delay = 0, bus: 'sfx' | 'celebration' = 'sfx', type: OscillatorType = 'sine'): void {
+  const c = ensure();
+  if (!c || !buses) return;
+  const t = c.currentTime + delay;
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.value = freq;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(buses[bus]);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+export const sfx = {
+  slide: () => burst({ freq: 2400, q: 0.7, dur: 0.09, gain: 0.5 }),
+  flip: () => burst({ freq: 4200, q: 1.2, dur: 0.05, gain: 0.45 }),
+  place: () => {
+    burst({ freq: 900, q: 0.8, dur: 0.07, gain: 0.7, type: 'lowpass' });
+    tone(150, 0.06, 0.12);
+  },
+  deal: () => burst({ freq: 3000, q: 0.9, dur: 0.06, gain: 0.35 }),
+  select: () => tone(880, 0.05, 0.05),
+  error: () => tone(130, 0.14, 0.2, 0, 'sfx', 'triangle'),
+  meld: () => {
+    tone(523, 0.18, 0.08);
+    tone(659, 0.2, 0.07, 0.07);
+  },
+  win: () => {
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 0.5, 0.12, i * 0.11, 'celebration', 'triangle'));
+  }
+};
