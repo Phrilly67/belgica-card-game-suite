@@ -15,12 +15,12 @@ export interface Settings {
   bigIndex: boolean;
 }
 
-const KEY = 'bc.settings.v4';
-const OLD_KEYS = ['bc.settings.v3', 'bc.settings.v2', 'bc.settings.v1']; // v1 stored the placeholder deck as default: carry everything else over
+const KEY = 'bc.settings.v5';
+const OLD_KEYS = ['bc.settings.v4', 'bc.settings.v3', 'bc.settings.v2', 'bc.settings.v1']; // v1 stored the placeholder deck as default: carry everything else over
 const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
-  deck: 'christmas-v2',
+  deck: 'jumbo-4c',
   back: 'ruby-snowflake',
   env: 'bruges-christmas',
   reduceMotion: prefersReduced,
