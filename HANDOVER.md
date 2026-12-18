@@ -2,13 +2,16 @@
 
 | | |
 |---|---|
-| **Current version** | 0.2.0 (branch `release/v0.2.0`) |
+| **Current version** | 0.4.0 (branch `release/v0.4.0`), live since 19 Dec 2026 |
 | **Live (production)** | https://belgica-card-game-suite.vercel.app |
 | **Repository** | `Phrilly67/belgica-card-game-suite` — `main` = production, `develop` = next work |
 | **Vercel project** | `belgica-card-game-suite` (Vite preset, auto-deploy on push; every branch gets a preview URL) |
-| **Rollback** | `release/v0.1.0-m1`, `release/v0.2.0` branches, or "Promote" an earlier deployment in Vercel |
+| **Rollback** | `release/v0.1.0-m1`, `release/v0.2.0`, `release/v0.4.0` branches, or "Promote" an earlier deployment in Vercel |
 
-## Latest changes (0.2.0)
+## Latest changes (0.4.0)
+See CHANGELOG.md 0.3.0 and 0.4.0: High-Visibility V2 deck (gold V1 removed), living Bruges scene (placeholder) with lights, snow and music, gilded frames, graceful card glides, no iPhone zoom, new icon. Midjourney prompt pack in docs/briefs/.
+
+## Earlier changes (0.2.0)
 - (superseded in 0.4.0 by the High-Visibility V2 deck) Ada's **Belgica Christmas Collection V1** was the default deck (54 faces, backs *Midnight Star* and *Evergreen Star*). Originals kept in `art/christmas-v1/`; game copies recompressed to WebP q82 (−36 %).
 - Large ivory **corner-index tab** over Ada's art for legibility on overlapped phone cards (Settings → "Large corner index", on by default).
 - Previous placeholder deck kept as "Belgica Ivory" (extra-readable, offline).
