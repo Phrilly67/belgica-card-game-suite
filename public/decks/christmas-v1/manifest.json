@@ -1,8 +1,8 @@
 {
   "id": "christmas-v1",
   "name": "Belgica Christmas Collection",
-  "tagline": "Antique gold foil, Flemish winter court \u00b7 art by Ada",
-  "version": "1.0.0",
+  "tagline": "Antique gold foil, Flemish winter court \u00b7 art by Ada \u00b7 large-index edition",
+  "version": "1.1.0",
   "kind": "images",
   "status": "final",
   "faces": {
@@ -76,5 +76,5 @@
   "defaultBack": "midnight-star",
   "suggestedEnvironment": "chalet",
   "cornerRadius": 0.05,
-  "indexSize": "small"
+  "indexSize": "normal"
 }

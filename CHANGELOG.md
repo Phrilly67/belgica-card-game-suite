@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.3.0 — Living scenes (develop, preview)
+- Christmas deck 1.1 "large-index edition": ornate ivory-and-gold corner cartouches, about twice the size, on all 52 cards (`scripts/enhance-indices.py`); icons regenerated.
 - Painted, animated table scenes: slow camera drift, twinkling lights (auto-detected from the painting), water shimmer, snow, readability veil. Placeholder: Mahjong's Christmas in Bruges painting.
 - Background music with crossfading playlists on the music volume channel.
 - Card motion: distance-scaled ease-in-out glides; moving cards fly above piles and settle on landing.
