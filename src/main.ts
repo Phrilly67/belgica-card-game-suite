@@ -1,6 +1,8 @@
 import './ui/style.css';
 import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
+import { defaultEnv, hasScene, loadScenes } from './ui/env';
+import { music } from './ui/music';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
@@ -18,7 +20,7 @@ function applyClasses(): void {
 }
 applyClasses();
 onSettings(applyClasses);
-window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
 
 const nav: Nav = {
   go(route: Route, params: Record<string, unknown> = {}): void {
@@ -42,7 +44,8 @@ const nav: Nav = {
 };
 
 void (async () => {
-  await loadInstalledDecks();
+  await Promise.all([loadInstalledDecks(), loadScenes()]);
+  if (!hasScene(settings().env)) update({ env: defaultEnv() });
   // a saved deck that is no longer installed falls back to the default collection
   if (getDeck(settings().deck).id !== settings().deck) update({ deck: 'christmas-v1', back: 'midnight-star' });
   preloadDeck(settings().deck);

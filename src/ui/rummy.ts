@@ -95,7 +95,7 @@ export function hasSavedRummy(): boolean {
 
 export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   const root = h('section', { class: 'screen' });
-  const env = new Environment(root);
+  const env = new Environment(root, true);
   const jester = new Jester(root);
 
   // ---------- controller ----------

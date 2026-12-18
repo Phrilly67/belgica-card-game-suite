@@ -2,7 +2,7 @@
 import { PERSONALITIES } from '../games/rummy/ai';
 import { backUrl, faceUrl, getDeck, listDecks, preloadDeck } from '../decks/registry';
 import { Screen, h } from './dom';
-import { ENVIRONMENTS, Environment } from './env';
+import { Environment, listEnvironments } from './env';
 import { Nav } from './nav';
 import { hasSavedRummy } from './rummy';
 import { Settings, onSettings, settings, update } from './settings';
@@ -27,7 +27,7 @@ const fan = (deck: string): HTMLElement =>
   }));
 
 export function mountHome(nav: Nav): Screen {
-  const { root, env } = shell();
+  const { root, env } = shell('home');
   root.append(h('div', { class: 'center' },
     fan(settings().deck),
     h('div', { class: 'eyebrow' }, 'The family card table'),
@@ -37,7 +37,7 @@ export function mountHome(nav: Nav): Screen {
       h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
       h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
       h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
-    h('p', { class: 'note', style: 'margin-top:10px' }, 'Prototype 0.1 · Klondike & Rummy playable')));
+    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike & Rummy · more games coming')));
   return { el: root, destroy: () => env.destroy() };
 }
 
@@ -125,7 +125,9 @@ export function mountDecks(nav: Nav): Screen {
       ...(listDecks().length > 1 ? [h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Collections')] : []),
       ...(listDecks().length > 1 ? listDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => { preloadDeck(x.id); update({ deck: x.id, back: x.defaultBack }); } }, x.name)) : []),
       h('div', { class: 'eyebrow', style: 'margin-top:24px;text-align:left' }, 'Atmosphere'),
-      ...ENVIRONMENTS.map((e) => h('button', { class: `tile ${s.env === e.id ? '' : ''}`, style: `display:block;width:100%;margin-top:8px;${s.env === e.id ? 'border-color:var(--gold);box-shadow:0 0 14px rgba(230,205,138,.35)' : ''}`, onclick: () => update({ env: e.id }) }, h('h3', {}, e.name), h('div', { class: 'muted' }, e.blurb))),
+      ...listEnvironments().map((e) => h('button', { class: `tile envtile${s.env === e.id ? ' on' : ''}`, onclick: () => update({ env: e.id }) },
+        ...(e.thumb ? [h('img', { src: e.thumb, alt: '', loading: 'lazy' })] : []),
+        h('div', {}, h('h3', {}, e.name), h('div', { class: 'muted' }, e.blurb)))),
       h('p', { class: 'note', style: 'margin:18px auto' }, 'More collections (Belgian Royal, Flemish Renaissance, Bruges, Art Nouveau, Arctic, Fantasy, Classic) plug in as asset folders — no game code changes.'));
   };
   draw();
@@ -150,7 +152,7 @@ export function mountSettings(nav: Nav): Screen {
     sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
     sw('Large corner index', 'Bigger rank & suit on illustrated decks, for small screens', 'bigIndex'),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Volume'),
-    vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music (coming)', 'vMusic'), vol('Celebrations', 'vCelebration'),
+    vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music', 'vMusic'), vol('Celebrations', 'vCelebration'),
     h('p', { class: 'note', style: 'margin:18px 0' }, 'Card sounds are synthesised in the app. Recorded shuffles, ambience and music will use the same four volume channels.'));
   root.append(header(nav, 'Settings', 'home'), body);
   return { el: root, destroy: () => env.destroy() };

@@ -17,7 +17,7 @@ type Where = { loc: Loc | { k: 'stock' }; idx: number; len: number };
 
 export function mountKlondike(nav: Nav): Screen {
   const root = h('section', { class: 'screen' });
-  const env = new Environment(root);
+  const env = new Environment(root, true);
   const scoreEl = h('b', {}, '0');
   const movesEl = h('b', {}, '0');
   const timeEl = h('b', {}, '0:00');
@@ -76,8 +76,8 @@ export function mountKlondike(nav: Nav): Screen {
   function computeLayout(): void {
     const W = board.clientWidth;
     const H = board.clientHeight;
-    const m = Math.max(6, Math.round(W * 0.018));
-    const gap = Math.max(3, Math.round(W * 0.012));
+    const m = Math.max(4, Math.round(W * 0.012));
+    const gap = Math.max(2, Math.round(W * 0.008));
     let cw = Math.min(124, Math.floor((W - 2 * m - 6 * gap) / 7));
     let ch = Math.round(cw * 1.4);
     if (ch > H * 0.27) {
@@ -136,8 +136,8 @@ export function mountKlondike(nav: Nav): Screen {
     s.tableau.forEach((pile, col) => {
       const d = pile.filter((t) => !t.up).length;
       const u = pile.length - d;
-      let dOff = L.ch * 0.17;
-      let uOff = L.ch * 0.4;
+      let dOff = L.ch * 0.2;
+      let uOff = L.ch * 0.56; // show most of each card's artwork when there is room
       const natural = d * dOff + Math.max(0, u - 1) * uOff + L.ch;
       const room = L.H - L.m - L.tabY;
       if (natural > room) {
@@ -259,7 +259,7 @@ export function mountKlondike(nav: Nav): Screen {
       const m = nextAutoMove(game.state);
       if (!m || over) return;
       doMove(m);
-      if (!over) setTimeout(step, settings().reduceMotion ? 30 : 120);
+      if (!over) setTimeout(step, settings().reduceMotion ? 30 : 170);
     };
     step();
   }

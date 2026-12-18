@@ -35,6 +35,12 @@ function applyVolumes(): void {
 onSettings(applyVolumes);
 
 /** iOS only starts audio inside a user gesture. Call from the first pointerdown. */
+/** The music volume bus (created on first use). */
+export function musicBus(): GainNode | null {
+  ensure();
+  return buses?.music ?? null;
+}
+
 export function unlockAudio(): void {
   const c = ensure();
   if (c && c.state === 'suspended') void c.resume();

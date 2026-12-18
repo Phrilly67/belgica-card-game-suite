@@ -2,7 +2,7 @@
 :root {
   --gold: #e6cd8a; --gold2: #b8923a; --gold3: #8d6c22; --ivory: #f7f0dd; --night: #0a1020; --night2: #131d38;
   --cran: #a3202c; --pine: #14402f;
-  --move: 300ms; --flip: 360ms;
+  --move: 420ms; --flip: 420ms; --glide: cubic-bezier(.45, .05, .3, 1);
   --serif: Didot, 'Bodoni 72', 'Times New Roman', Times, serif;
   --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --gold-grad: linear-gradient(135deg, #f3dfa2 0%, #d2ab55 45%, #9b7829 100%);
@@ -95,10 +95,10 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .layer { position: absolute; inset: 0; touch-action: none; z-index: 1; }
 .card {
   position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); will-change: transform;
-  transition: transform var(--move) cubic-bezier(.2, .85, .25, 1); transform-origin: 50% 50%; touch-action: none;
+  transition: transform var(--move) var(--glide); transform-origin: 50% 50%; touch-action: none;
 }
 .card.instant { transition: none !important; }
-.flip { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform var(--flip) cubic-bezier(.4, .1, .2, 1); }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform var(--flip) var(--glide); }
 .flip.up { transform: rotateY(180deg); }
 .face, .back {
   position: absolute; inset: 0; border-radius: calc(var(--cw) * .075); background-size: 100% 100%; background-repeat: no-repeat;
@@ -213,3 +213,36 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .note { font-size: 12px; color: rgba(247, 240, 221, .6); line-height: 1.45; max-width: 330px; }
 .pill-warn { display: inline-block; font: 700 10px var(--sans); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 99px; background: rgba(163, 32, 44, .3); color: #ffb4b4; }
 @media (min-width: 900px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+
+/* ----- painted scenes ----- */
+.env-scene { background: #0b1226; }
+.env-scene .stage { position: absolute; will-change: transform; animation: drift 48s ease-in-out infinite alternate; }
+.env-scene .paint { position: absolute; inset: 0; width: 100%; height: 100%; display: block; -webkit-user-drag: none; }
+@keyframes drift { from { transform: translate3d(-1.6%, -1%, 0) scale(1); } to { transform: translate3d(1.6%, 1%, 0) scale(1.035); } }
+.env-scene .glow {
+  position: absolute; width: calc(var(--s) * 100%); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 85%, white) 0, color-mix(in srgb, var(--c) 45%, transparent) 22%, transparent 66%);
+  mix-blend-mode: screen; opacity: var(--a); animation: tw var(--d) ease-in-out var(--p) infinite;
+}
+@keyframes tw { 0%, 100% { opacity: calc(var(--a) * .35); transform: translate(-50%, -50%) scale(.82); } 45% { opacity: var(--a); transform: translate(-50%, -50%) scale(1.08); } 60% { opacity: calc(var(--a) * .7); } }
+.env-scene .shimmer {
+  position: absolute; mix-blend-mode: screen; opacity: .55;
+  background: repeating-linear-gradient(176deg, transparent 0 9px, rgba(255, 214, 150, .22) 10px 11px, transparent 12px 22px);
+  -webkit-mask: radial-gradient(ellipse at center, #000 35%, transparent 72%); mask: radial-gradient(ellipse at center, #000 35%, transparent 72%);
+  animation: ripple 5s linear infinite;
+}
+@keyframes ripple { from { background-position: 0 0; } to { background-position: 0 44px; } }
+.env .snow.full { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.env-scene .veil { position: absolute; inset: 0; background: linear-gradient(rgba(6, 10, 24, .5), rgba(6, 10, 24, .62)); }
+.screen.home .env-scene .veil { background: linear-gradient(rgba(6, 10, 24, .05) 0%, rgba(6, 10, 24, .12) 38%, rgba(6, 10, 24, .82) 62%, rgba(6, 10, 24, .92) 100%); }
+.screen.home .center { justify-content: flex-end; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+.screen.home .hero-fan { margin-bottom: 18px; }
+.screen.home .hero-fan .hc { box-shadow: 0 10px 26px rgba(0, 0, 0, .65); }
+/* on a game table: a soft dark pane so the cards stay the hero */
+.env-scene.table .veil { background: linear-gradient(rgba(6, 10, 24, .5), rgba(6, 10, 24, .58)), radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(5, 8, 20, .55) 100%); }
+.env.still .stage, .env.still .glow, .env.still .shimmer, .env.lite .stage { animation: none !important; }
+/* cards sit on the painting: give them weight */
+.deck-img .face, .deck-img .back { box-shadow: 0 1px 2px rgba(0, 0, 0, .55), 0 4px 10px rgba(0, 0, 0, .35); }
+.envtile { display: flex !important; gap: 12px; align-items: center; width: 100%; margin-top: 8px; padding: 10px; }
+.envtile img { width: 64px; height: 96px; object-fit: cover; border-radius: 8px; flex: none; }
+.envtile.on { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 205, 138, .35); }

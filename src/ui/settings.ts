@@ -1,4 +1,4 @@
-export type EnvId = 'chalet' | 'mansion' | 'felt';
+export type EnvId = string;
 export interface Settings {
   deck: string;
   back: string;
@@ -15,14 +15,14 @@ export interface Settings {
   bigIndex: boolean;
 }
 
-const KEY = 'bc.settings.v2';
-const OLD_KEY = 'bc.settings.v1'; // v1 stored the placeholder deck as default: carry everything else over
+const KEY = 'bc.settings.v3';
+const OLD_KEYS = ['bc.settings.v2', 'bc.settings.v1']; // v1 stored the placeholder deck as default: carry everything else over
 const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
   deck: 'christmas-v1',
   back: 'midnight-star',
-  env: 'chalet',
+  env: 'bruges-christmas',
   reduceMotion: prefersReduced,
   lowPower: false,
   jester: true,
@@ -31,15 +31,17 @@ export const defaults: Settings = {
   vMusic: 0.4,
   vCelebration: 0.8,
   drawCount: 1,
-  bigIndex: true
+  bigIndex: false
 };
 
 let current: Settings = (() => {
   try {
-    const v2 = localStorage.getItem(KEY);
-    if (v2) return { ...defaults, ...JSON.parse(v2) };
-    const { deck: _d, back: _b, ...rest } = JSON.parse(localStorage.getItem(OLD_KEY) ?? '{}') as Partial<Settings>;
-    void _d; void _b;
+    const cur = localStorage.getItem(KEY);
+    if (cur) return { ...defaults, ...JSON.parse(cur) };
+    // older versions: keep volumes/motion choices, but take the new deck, scene and clean card art
+    const old = OLD_KEYS.map((k) => localStorage.getItem(k)).find(Boolean);
+    const { deck: _d, back: _b, env: _e, bigIndex: _i, ...rest } = JSON.parse(old ?? '{}') as Partial<Settings>;
+    void _d; void _b; void _e; void _i;
     return { ...defaults, ...rest };
   } catch {
     return { ...defaults };

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Living scenes (develop, preview)
+- Painted, animated table scenes: slow camera drift, twinkling lights (auto-detected from the painting), water shimmer, snow, readability veil. Placeholder: Mahjong's Christmas in Bruges painting.
+- Background music with crossfading playlists on the music volume channel.
+- Card motion: distance-scaled ease-in-out glides; moving cards fly above piles and settle on landing.
+- Ada's card art shown untouched by default (large index tab is now opt-in).
+- Taller Klondike fan to show more of each card. Home screen redesigned over the painting.
+- Art brief for Ada: docs/briefs/ART-BRIEF-02-scenes.md.
+
 ## 0.2.0 — Ada's Christmas deck (2026-12-18)
 - Belgica Christmas Collection V1 is the default deck; readable corner-index tab (setting); deck preloading; settings migrated (v2).
 - Moved to GitHub `Phrilly67/belgica-card-game-suite` and Vercel project `belgica-card-game-suite` (live at belgica-card-game-suite.vercel.app).

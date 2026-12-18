@@ -22,6 +22,9 @@ export interface Place {
 }
 
 interface Entry {
+  x?: number;
+  y?: number;
+  landTimer?: number;
   el: HTMLDivElement;
   flip: HTMLDivElement;
   faceEl: HTMLDivElement;
@@ -111,6 +114,8 @@ export class SpriteLayer {
       el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${rot}deg) scale(${scale})`;
     };
     const reduce = settings().reduceMotion;
+    const fromX = p.from ? p.from.x : e.x;
+    const fromY = p.from ? p.from.y : e.y;
     if (p.from) {
       el.classList.add('instant');
       e.flip.classList.toggle('up', p.from.up ?? false);
@@ -124,7 +129,23 @@ export class SpriteLayer {
     }
     el.style.transitionDelay = p.delay && !reduce ? `${p.delay}ms` : '0ms';
     e.flip.style.transitionDelay = el.style.transitionDelay;
-    el.style.zIndex = String(p.z);
+    // Graceful glide: duration grows with distance (ease-in-out curve lives in CSS);
+    // a travelling card flies above everything and only settles into its pile's stacking order on landing.
+    const dist = fromX === undefined || fromY === undefined ? 0 : Math.hypot(p.x - fromX, p.y - fromY);
+    clearTimeout(e.landTimer);
+    if (!p.instant && !reduce && dist > 2) {
+      const ms = Math.round(Math.min(720, 340 + dist * 0.55));
+      el.style.transitionDuration = `${ms}ms`;
+      e.flip.style.transitionDuration = `${Math.max(380, Math.round(ms * 0.9))}ms`;
+      el.style.zIndex = String(20000 + p.z);
+      e.landTimer = window.setTimeout(() => { el.style.zIndex = String(p.z); }, ms + (p.delay ?? 0) + 30);
+    } else {
+      el.style.transitionDuration = '';
+      e.flip.style.transitionDuration = '';
+      el.style.zIndex = String(p.z);
+    }
+    e.x = p.x;
+    e.y = p.y;
     set(p.x, p.y, p.rot ?? 0, p.scale ?? 1);
     e.flip.classList.toggle('up', p.up);
   }
