@@ -2,7 +2,7 @@
 """Readable, ornate corner indices for an illustrated deck.
 Redraws each card's top-left and bottom-right index as a larger ivory-and-gold cartouche (Playfair Display),
 composited onto the original artwork, which stays untouched in art/<deck>/.
-   python3 scripts/enhance-indices.py art/christmas-v1/cards public/decks/christmas-v1/faces
+   python3 scripts/enhance-indices.py art/<deck>/cards public/decks/<deck>/faces
 Needs rsvg-convert and the Playfair Display font installed (see docs/DECKS.md)."""
 import io, os, subprocess, sys
 from PIL import Image

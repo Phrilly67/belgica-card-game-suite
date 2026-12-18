@@ -2,7 +2,7 @@
 """Build the home-screen / PWA icons from the default deck's artwork (A♠, K♥, Joker fan on midnight blue)."""
 from PIL import Image, ImageDraw, ImageFilter
 S = 1024
-D = 'public/decks/christmas-v1/faces/'
+D = 'public/decks/christmas-v2/faces/'
 
 def bg():
     im = Image.new('RGB', (S, S), '#0a1020'); d = ImageDraw.Draw(im)

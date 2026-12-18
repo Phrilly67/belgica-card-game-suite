@@ -9,7 +9,7 @@
 | **Rollback** | `release/v0.1.0-m1`, `release/v0.2.0` branches, or "Promote" an earlier deployment in Vercel |
 
 ## Latest changes (0.2.0)
-- Ada's **Belgica Christmas Collection V1** is the default deck (54 faces, backs *Midnight Star* and *Evergreen Star*). Originals kept in `art/christmas-v1/`; game copies recompressed to WebP q82 (−36 %).
+- (superseded in 0.4.0 by the High-Visibility V2 deck) Ada's **Belgica Christmas Collection V1** was the default deck (54 faces, backs *Midnight Star* and *Evergreen Star*). Originals kept in `art/christmas-v1/`; game copies recompressed to WebP q82 (−36 %).
 - Large ivory **corner-index tab** over Ada's art for legibility on overlapped phone cards (Settings → "Large corner index", on by default).
 - Previous placeholder deck kept as "Belgica Ivory" (extra-readable, offline).
 

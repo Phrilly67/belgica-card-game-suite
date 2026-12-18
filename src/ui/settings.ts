@@ -20,8 +20,8 @@ const OLD_KEYS = ['bc.settings.v2', 'bc.settings.v1']; // v1 stored the placehol
 const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
-  deck: 'christmas-v1',
-  back: 'midnight-star',
+  deck: 'christmas-v2',
+  back: 'ruby-snowflake',
   env: 'bruges-christmas',
   reduceMotion: prefersReduced,
   lowPower: false,

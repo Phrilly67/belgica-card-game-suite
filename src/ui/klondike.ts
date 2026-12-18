@@ -104,7 +104,7 @@ export function mountKlondike(nav: Nav): Screen {
     };
     mk(colX(0), L.topY, 'recycle', '', 'stock');
     mk(colX(1), L.topY, '', '', 'waste');
-    SUITS.forEach((s, i) => mk(colX(3 + i), L.topY, s === 'H' || s === 'D' ? 'red' : '', SUIT_SYMBOL[s], `found${i}`));
+    SUITS.forEach((s, i) => mk(colX(3 + i), L.topY, `suit-${s}`, SUIT_SYMBOL[s], `found${i}`));
     for (let i = 0; i < 7; i++) mk(colX(i), L.tabY, '', '', `tab${i}`);
   }
 

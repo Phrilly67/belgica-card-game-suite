@@ -8,7 +8,7 @@ import { mountKlondike } from './ui/klondike';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
 import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
-import { onSettings, settings, update } from './ui/settings';
+import { defaults, onSettings, settings, update } from './ui/settings';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -58,7 +58,10 @@ void (async () => {
   await Promise.all([loadInstalledDecks(), loadScenes()]);
   if (!hasScene(settings().env)) update({ env: defaultEnv() });
   // a saved deck that is no longer installed falls back to the default collection
-  if (getDeck(settings().deck).id !== settings().deck) update({ deck: 'christmas-v1', back: 'midnight-star' });
+  if (getDeck(settings().deck).id !== settings().deck) {
+    const d = getDeck(defaults.deck);
+    update({ deck: d.id, back: d.defaultBack });
+  }
   preloadDeck(settings().deck);
   const code = new URLSearchParams(location.search).get('join');
   if (code) nav.go('join', { code: code.toUpperCase().slice(0, 4) });

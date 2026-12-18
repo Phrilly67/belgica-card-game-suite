@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 — High-Visibility deck (develop, preview)
+- New default deck: Belgica Christmas High-Visibility (V2): white faces, jumbo indices, four suit colours, Ruby and Evergreen snowflake backs.
+- Gold Christmas deck (V1) removed at Philip's request (still in git history). Icons regenerated from V2. Foundation outlines use the four suit colours.
+
 ## 0.3.0 — Living scenes (develop, preview)
 - Christmas deck 1.1 "large-index edition": ornate ivory-and-gold corner cartouches, about twice the size, on all 52 cards (`scripts/enhance-indices.py`); icons regenerated.
 - Painted, animated table scenes: slow camera drift, twinkling lights (auto-detected from the painting), water shimmer, snow, readability veil. Placeholder: Mahjong's Christmas in Bruges painting.

@@ -264,3 +264,6 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 /* engraved gold outlines for empty piles */
 .slot { border: 1.5px solid rgba(214, 178, 96, .6); background: radial-gradient(ellipse at 50% 40%, rgba(214, 178, 96, .10), rgba(6, 10, 24, .45)); box-shadow: inset 0 0 0 3px rgba(6, 10, 24, .35), inset 0 0 0 4px rgba(214, 178, 96, .3); color: rgba(230, 205, 138, .55); }
 .slot.red { color: rgba(214, 120, 120, .6); }
+/* empty foundations take the deck's four suit colours (High-Visibility palette) */
+.slot.suit-S { color: rgba(200, 205, 215, .6); } .slot.suit-H { color: rgba(230, 90, 90, .7); }
+.slot.suit-D { color: rgba(240, 160, 60, .75); } .slot.suit-C { color: rgba(80, 190, 120, .7); }
