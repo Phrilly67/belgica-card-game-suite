@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0 — (develop)
+- Rummy: drag a card from the draw pile or the discard pile into your hand; it follows your finger and settles where you drop it (tap still works). Released elsewhere, it glides back. Hand glows while a card is held over it.
+
 ## 0.4.1 — Hotfix: updates always arrive (19 Dec 2026)
 - Service worker fetches pages, deck/scene lists and manifests from the network first (cache only when offline); a newly installed version takes over immediately.
 - Phones that held the removed gold deck switch to the High-Visibility deck once; the offline fallback deck is never saved as a player's choice.

@@ -167,6 +167,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   const handGeom = { x0: 0, step: 30, y: 0 };
   const pileXY = { stock: { x: 0, y: 0 }, discard: { x: 0, y: 0 } };
   const meldRects = new Map<number, { x: number; y: number; w: number; h: number }>();
+  /** where a card dragged from a pile was let go: the drawn card starts its glide from there */
+  let pendingDraw: { x: number; y: number; up: boolean; index: number } | null = null;
 
   const chipXY = (seat: number): { x: number; y: number } => {
     const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
@@ -258,7 +260,12 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     // hand order: keep what the player arranged, append new cards, drop played ones
     const ids = new Set(v.hand.map((c) => c.id));
     handOrder = handOrder.filter((id) => ids.has(id));
-    for (const c of v.hand) if (!handOrder.includes(c.id)) handOrder.push(c.id);
+    for (const c of v.hand) {
+      if (handOrder.includes(c.id)) continue;
+      // a card dragged in from a pile lands where it was dropped in the hand
+      if (pendingDraw && !fresh) handOrder.splice(Math.min(pendingDraw.index, handOrder.length), 0, c.id);
+      else handOrder.push(c.id);
+    }
     for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);
     const byId = new Map(v.hand.map((c) => [c.id, c]));
 
@@ -339,13 +346,14 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       let delay = 0;
       if (isNew) {
         const src = fresh || lastPhase === '' ? pileXY.stock : v.drawnFromDiscard === id ? pileXY.discard : pileXY.stock;
-        from = { ...src, up: false };
+        from = pendingDraw && !fresh ? { x: pendingDraw.x, y: pendingDraw.y, up: pendingDraw.up } : { ...src, up: false };
         if (fresh) delay = i * 70;
       }
       const sel = selected.has(id);
       put(id, x0 + i * step, handY - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, cardId: byId.get(id)!.id });
     });
     layer.prune(keep);
+    pendingDraw = null;
     if (fresh && !settings().reduceMotion) for (let i = 0; i < Math.min(6, n); i++) setTimeout(() => sfx.deal(), i * 90);
 
     // piles: counters + glow on what you can take
@@ -470,7 +478,9 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   }
 
   // ---------- input ----------
-  interface RDrag { id: string; sx: number; sy: number; offX: number; offY: number; moved: boolean; pid: number }
+  interface RDrag { id: string; sx: number; sy: number; offX: number; offY: number; moved: boolean; pid: number; pile?: 'stock' | 'discard' }
+  const overHand = (y: number): boolean => y > handGeom.y - L.ch * 0.75;
+  const handIndexAt = (x: number): number => Math.max(0, Math.min(handOrder.length, Math.round((x - handGeom.x0) / Math.max(1, handGeom.step))));
   let drag: RDrag | null = null;
   const local = (e: PointerEvent): { x: number; y: number } => {
     const r = layerEl.getBoundingClientRect();
@@ -488,13 +498,17 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       if (slotEl?.dataset.slot === 'stock' && myTurn && v.phase === 'draw') { if (act({ t: 'drawStock' })) sfx.slide(); }
       return;
     }
-    if (id.startsWith('stock-')) {
-      if (myTurn && v.phase === 'draw' && act({ t: 'drawStock' })) sfx.slide();
-      return;
-    }
     const top = v.discard[v.discard.length - 1];
-    if (top && id === top.id && !handOrder.includes(id)) {
-      if (myTurn && v.phase === 'draw' && act({ t: 'drawDiscard' })) sfx.slide();
+    const fromStock = id.startsWith('stock-');
+    const fromDiscard = !!top && id === top.id && !handOrder.includes(id);
+    if (fromStock || fromDiscard) {
+      if (!(myTurn && v.phase === 'draw')) return;
+      // pick the card up: it follows the finger until it is dropped into the hand
+      const topStock = fromStock ? `stock-${Math.min(3, v.stockCount) - 1}` : id;
+      const sp = fromStock ? pileXY.stock : pileXY.discard;
+      const p = local(e);
+      drag = { id: topStock, sx: p.x, sy: p.y, offX: p.x - sp.x, offY: p.y - sp.y, moved: false, pid: e.pointerId, pile: fromStock ? 'stock' : 'discard' };
+      layerEl.setPointerCapture(e.pointerId);
       return;
     }
     if (!handOrder.includes(id)) return;
@@ -511,6 +525,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (!drag.moved) {
       drag.moved = true;
       layer.el(drag.id)?.classList.add('drag');
+    }
+    if (drag.pile) {
+      layer.place(drag.id, { x: p.x - drag.offX, y: p.y - drag.offY, z: 5000, up: drag.pile === 'discard', instant: true }, drag.pile === 'stock' ? '' : drag.id);
+      layerEl.classList.toggle('hand-drop', overHand(p.y));
+      return;
     }
     layer.place(drag.id, { x: p.x - drag.offX, y: p.y - drag.offY, z: 5000, up: true, instant: true });
     // live reorder when dragging within the hand band
@@ -532,8 +551,26 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const d = drag;
     drag = null;
     layer.el(d.id)?.classList.remove('drag');
+    layerEl.classList.remove('hand-drop');
     const v = ctl.view();
     if (cancel || !v) return render();
+    if (d.pile) {
+      const action: RummyAction = { t: d.pile === 'stock' ? 'drawStock' : 'drawDiscard' };
+      if (!d.moved) {
+        // a plain tap still draws; the card glides into the hand
+        if (act(action)) sfx.slide();
+        return;
+      }
+      const p = local(e);
+      if (!overHand(p.y)) return render(); // not dropped on the hand: glide back to the pile
+      const x = p.x - d.offX;
+      const y = p.y - d.offY;
+      pendingDraw = { x, y, up: d.pile === 'discard', index: handIndexAt(x + L.cw / 2) };
+      if (d.pile === 'stock') layer.place(d.id, { ...pileXY.stock, z: 3, up: false, instant: true }, ''); // the back returns to the pile, the new card starts at the finger
+      if (act(action)) sfx.place();
+      else pendingDraw = null;
+      return;
+    }
     if (!d.moved) {
       if (selected.has(d.id)) selected.delete(d.id);
       else selected.add(d.id);

@@ -267,3 +267,6 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 /* empty foundations take the deck's four suit colours (High-Visibility palette) */
 .slot.suit-S { color: rgba(200, 205, 215, .6); } .slot.suit-H { color: rgba(230, 90, 90, .7); }
 .slot.suit-D { color: rgba(240, 160, 60, .75); } .slot.suit-C { color: rgba(80, 190, 120, .7); }
+/* Rummy: glow along the hand while a drawn card is held over it */
+.layer.hand-drop::after { content: ''; position: absolute; left: 4%; right: 4%; bottom: 0; height: calc(var(--ch) * 1.35); border-radius: 18px;
+  box-shadow: inset 0 0 0 2px rgba(230, 205, 138, .8), 0 0 24px 4px rgba(230, 205, 138, .45); pointer-events: none; z-index: 900; }
