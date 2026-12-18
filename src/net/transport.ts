@@ -43,21 +43,32 @@ export class MemoryHub {
 
 /** Same-origin tabs on one device. Great for demos and testing seats side by side; not cross-device. */
 export class BroadcastChannelTransport implements Channel {
-  private bc: BroadcastChannel;
+  private bc: BroadcastChannel | null = null;
   private fns = new Set<(m: Msg) => void>();
+  /** false when the browser/frame forbids BroadcastChannel (e.g. a sandboxed preview frame) */
+  readonly available: boolean;
   constructor(room: string) {
-    this.bc = new BroadcastChannel(`belgica-cards:${room}`);
-    this.bc.onmessage = (e) => this.fns.forEach((f) => f(e.data as Msg));
+    try {
+      this.bc = new BroadcastChannel(`belgica-cards:${room}`);
+      this.bc.onmessage = (e) => this.fns.forEach((f) => f(e.data as Msg));
+    } catch {
+      this.bc = null;
+    }
+    this.available = !!this.bc;
   }
   post(m: Msg): void {
-    this.bc.postMessage(m);
+    try {
+      this.bc?.postMessage(m);
+    } catch {
+      /* channel closed */
+    }
   }
   subscribe(fn: (m: Msg) => void): () => void {
     this.fns.add(fn);
     return () => this.fns.delete(fn);
   }
   close(): void {
-    this.bc.close();
+    this.bc?.close();
     this.fns.clear();
   }
 }
