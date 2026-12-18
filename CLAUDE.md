@@ -7,8 +7,7 @@ Creative direction by Ada (ChatGPT), engineering by Claude, final approval by Ph
 Read `docs/HANDOVER-M1.md`, `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` before starting work.
 
 ## Stack
-TypeScript + Vite (no UI framework), Vitest. The starter's "no build step" rule was replaced because the suite needs
-typed, unit-tested rule engines shared with a future server referee. Keep runtime dependencies at zero unless clearly justified.
+TypeScript + Vite (no UI framework), Vitest: typed, unit-tested rule engines that a future server referee can share. Keep runtime dependencies at zero unless clearly justified.
 
 ## Working agreements
 - Confirm consequential game rules with Philip/Ada before implementing a new game; don't invent them.

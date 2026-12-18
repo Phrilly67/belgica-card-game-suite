@@ -29,6 +29,4 @@ The Vercel project `belgica-card-game-suite` is linked to this repository. It us
 (`npm run build`, output `dist/`). Every push to a branch gets a preview URL; pushes to `main` go to production.
 New work goes on a branch (e.g. `develop`) and reaches `main` only with Philip's approval.
 
-The original Memory Match starter is kept in the git history (first commit).
-
 Never deploy to production without Philip's approval. Releases are tagged; roll back by redeploying a tag.
