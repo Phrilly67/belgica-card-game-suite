@@ -1,0 +1,28 @@
+# HANDOVER — Belgica Card Games
+
+| | |
+|---|---|
+| **Current version** | 0.2.0 (branch `release/v0.2.0`) |
+| **Live (production)** | https://belgica-card-game-suite.vercel.app |
+| **Repository** | `Phrilly67/belgica-card-game-suite` — `main` = production, `develop` = next work |
+| **Vercel project** | `belgica-card-game-suite` (Vite preset, auto-deploy on push; every branch gets a preview URL) |
+| **Rollback** | `release/v0.1.0-m1`, `release/v0.2.0` branches, or "Promote" an earlier deployment in Vercel |
+
+## Latest changes (0.2.0)
+- Ada's **Belgica Christmas Collection V1** is the default deck (54 faces, backs *Midnight Star* and *Evergreen Star*). Originals kept in `art/christmas-v1/`; game copies recompressed to WebP q82 (−36 %).
+- Large ivory **corner-index tab** over Ada's art for legibility on overlapped phone cards (Settings → "Large corner index", on by default).
+- Previous placeholder deck kept as "Belgica Ivory" (extra-readable, offline).
+
+## Outstanding issues / requests for Ada
+1. Corner indices in V1 are too small at ~50 px card width (phone tableau / hand). Either approve the overlay tab or deliver larger indices (rank + suit filling ~26 % × 30 % of the card).
+2. All other open questions are in `docs/HANDOVER-M1.md` §7 (jester art, opponent portraits & lines, sound list, colour-match game rules).
+
+## Test results
+28/28 automated tests (rules, AI self-play, information hiding, 2–4 player tables). Browser-driven Klondike drag test (150 moves) and full Rummy round pass with zero errors. **Not yet tested on a physical iPhone.**
+
+## Known limitations
+- Family table works between tabs on one device only; phone-to-phone needs Supabase (decision pending with Philip).
+- Git tags could not be pushed from Claude's session; release branches are used instead.
+
+## Recommended next steps
+Real-iPhone test pass → Supabase project decision → online family tables with QR invites (M2). Full detail: `docs/HANDOVER-M1.md`, `docs/ROADMAP.md`.

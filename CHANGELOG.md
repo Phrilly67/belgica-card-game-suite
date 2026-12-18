@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0 — Ada's Christmas deck (2026-12-18)
+- Belgica Christmas Collection V1 is the default deck; readable corner-index tab (setting); deck preloading; settings migrated (v2).
+- Moved to GitHub `Phrilly67/belgica-card-game-suite` and Vercel project `belgica-card-game-suite` (live at belgica-card-game-suite.vercel.app).
+
 ## 0.1.0 — Milestone 1 prototype (2026-12-18)
 - Rules engines: Klondike (draw 1/3, scoring, undo, hints, auto-finish) and Rummy (2–4 players, sets/runs, ace low or high, lay-offs, scoring, multi-round matches).
 - Rummy AI with three personalities (Tante Martine, Oom Gaston, Madame Eloïse), playing only from its own seat view.
