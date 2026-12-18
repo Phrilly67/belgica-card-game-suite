@@ -1,5 +1,5 @@
 // Minimal offline cache. Bump VERSION on release; old caches are deleted on activate.
-const VERSION = 'bc-0.2.0';
+const VERSION = 'bc-0.3.0';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './manifest.webmanifest', './icon.svg']))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

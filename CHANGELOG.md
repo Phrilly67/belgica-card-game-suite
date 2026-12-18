@@ -7,6 +7,8 @@
 - Ada's card art shown untouched by default (large index tab is now opt-in).
 - Taller Klondike fan to show more of each card. Home screen redesigned over the painting.
 - Art brief for Ada: docs/briefs/ART-BRIEF-02-scenes.md.
+- No zooming on iPhone (double-tap and pinch blocked).
+- New home-screen icon from Ada's cards (A♠, K♥, Joker on midnight blue); `scripts/make-icons.py`.
 
 ## 0.2.0 — Ada's Christmas deck (2026-12-18)
 - Belgica Christmas Collection V1 is the default deck; readable corner-index tab (setting); deck preloading; settings migrated (v2).
