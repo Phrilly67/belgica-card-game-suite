@@ -5,6 +5,7 @@ import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
+import { GinParams, mountGin } from './ui/gin';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
 import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
@@ -42,6 +43,7 @@ const nav: Nav = {
       case 'games': s = mountGames(nav); break;
       case 'klondike': s = mountKlondike(nav); break;
       case 'rummy-setup': s = mountRummySetup(nav); break;
+      case 'gin': s = mountGin(nav, params as GinParams); break;
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;
       case 'decks': s = mountDecks(nav); break;
       case 'settings': s = mountSettings(nav); break;

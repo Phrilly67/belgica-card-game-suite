@@ -4,7 +4,8 @@ import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
 import { HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
-import { BroadcastChannelTransport, MemoryHub, newRoomCode } from '../net/transport';
+import { MemoryHub, newRoomCode } from '../net/transport';
+import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
 import { sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
@@ -100,15 +101,21 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   // ---------- controller ----------
   let ctl: Controller;
+  const relays: { status: RelayStatus; onStatus: (s: RelayStatus) => void }[] = [];
+  let rejoin: (() => void) | null = null; // remote seats: ask the host for the current view again
   let room = params.room ?? newRoomCode();
   if (params.mode === 'remote') {
-    const client = new TableClient(room, new BroadcastChannelTransport(room));
+    const link = clientLink(room);
+    const client = new TableClient(room, link.channel);
+    relays.push(...(link.relay ? [link.relay] : []));
     let token: string | undefined;
     try { token = localStorage.getItem(`bc.seat.${room}`) ?? undefined; } catch { /* ignore */ }
     client.onChange(() => {
       if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
     });
-    client.join(params.name || 'Guest', token);
+    const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
+    join();
+    rejoin = join;
     ctl = new RemoteController(client, room);
   } else {
     let snap: HostSnapshot | undefined;
@@ -125,7 +132,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       for (let i = 1; i < n; i++) if (!params.share) host.setSeatAi(i, ops[i - 1] ?? PERSONALITIES[1].id);
       else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
     }
-    if (params.share) host.addChannel(new BroadcastChannelTransport(room));
+    if (params.share) for (const l of hostLinks(room)) { host.addChannel(l.channel); if (l.relay) relays.push(l.relay); }
     else host.addChannel(new MemoryHub().create());
     ctl = new LocalController(host, room);
     if (!snap && !params.share) host.start();
@@ -491,6 +498,12 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (ctl.isHost) try { localStorage.removeItem(SAVE); } catch { /* ignore */ }
   }
 
+  async function invite(link: string, code: string): Promise<void> {
+    const text = `Join my Belgica Rummy table — code ${code}`;
+    try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url: link }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); banner.textContent = 'Invite copied'; } catch { /* ignore */ }
+  }
+
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
     root.querySelector('.lobby')?.remove();
     const seats = lob?.seats ?? [];
@@ -499,12 +512,16 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       h('div', { class: 'panel' },
         h('div', { class: 'eyebrow' }, 'Family table'),
         h('div', { class: 'room' }, lob?.room ?? room),
-        h('p', { class: 'muted' }, ctl.isHost ? 'Others join with this code (Menu → Join a table).' : 'Waiting for the host to deal…'),
+        h('p', { class: 'muted' }, ctl.isHost ? 'Friends open the game, tap Join a family table and type this code — or you send them the invite.' : 'Waiting for the host to deal…'),
         ...seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'waiting…' : s.kind === 'ai' ? 'Computer' : 'Ready'))),
-        h('p', { class: 'note' }, 'Prototype note: this connects browser tabs on the same device. Phone-to-phone play over the internet is the next milestone (needs your approval for a Supabase Realtime project).'),
-        ctl.isHost ? h('p', { class: 'note' }, link) : null,
+        relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet — this reconnects by itself.')
+          : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
+          : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'No table with this code yet. Check the code, and that the host still has the table screen open.')
+          : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null,
+        ctl.isHost ? h('p', { class: 'note' }, 'Keep this screen open on the host\'s phone: it runs the table for everyone.') : null,
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Cancel'),
+          ctl.isHost ? h('button', { class: 'btn', onclick: () => invite(link, lob?.room ?? room) }, 'Invite') : null,
           ctl.isHost ? h('button', { class: 'btn primary', onclick: () => ctl.start() }, 'Deal (fill empty seats with computer)') : null)));
     root.append(el);
   }
@@ -640,6 +657,24 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     render();
   });
   const offSettings = onSettings((s) => layer.setSkin(s.deck, s.back));
+
+  // ---------- phone-to-phone upkeep ----------
+  let wake: { release(): Promise<void> } | null = null;
+  const keepAwake = async (): Promise<void> => {
+    try { wake = await (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* not supported */ }
+  };
+  const onVisible = (): void => {
+    if (document.visibilityState !== 'visible') return;
+    if (params.share || params.mode === 'remote') void keepAwake(); // iOS drops the lock when the app is backgrounded
+    rejoin?.(); // iOS suspends sockets in the background: ask the host for the current view
+  };
+  if (params.share || params.mode === 'remote') { void keepAwake(); document.addEventListener('visibilitychange', onVisible); }
+  let wasOffline = false;
+  relays.forEach((r) => { r.onStatus = (st) => { if (st === 'offline') wasOffline = true; else if (st === 'online' && wasOffline) { wasOffline = false; rejoin?.(); } render(); }; });
+  let waitedLong = false;
+  if (params.mode === 'remote') setTimeout(() => { waitedLong = true; if (ctl.lobby() && !ctl.view()) render(); }, 9000);
+  const relayState = (): RelayStatus | null => (relays.length ? (relays.some((r) => r.status === 'offline') ? 'offline' : relays.every((r) => r.status === 'online') ? 'online' : 'connecting') : null);
+
   requestAnimationFrame(() => {
     layout();
     ro.observe(board);
@@ -651,6 +686,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     destroy() {
       offChange();
       offSettings();
+      document.removeEventListener('visibilitychange', onVisible);
+      void wake?.release();
       ro.disconnect();
       ctl.destroy();
       jester.destroy();

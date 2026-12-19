@@ -7,7 +7,25 @@
 - Transports: in-memory (tests) and **BroadcastChannel** — tabs in the same browser on one device. Used for the
   family-table demo and automated tests (2, 3, 4 humans; humans + AI).
 
-## Recommended path to phone-to-phone play
+## Phone-to-phone play (0.6.0)
+Philip chose to reuse the existing `mahjong-belgica` Supabase project (no new cost, no tables touched).
+- `src/net/realtime.ts`: `RealtimeTransport` — one Supabase Realtime **Broadcast** channel per room code
+  (`belgica-cards:<CODE>`). No database tables, no edge functions. realtime-js is loaded lazily.
+- `src/net/secure.ts`: `SecureChannel` — every peer makes an ephemeral ECDH P-256 key pair; all non-lobby
+  messages (join, seat token, actions, each seat's view) are sealed with AES-GCM for exactly one recipient, so
+  other phones on the same public channel cannot read your hand or steal your seat token. Tested with an
+  eavesdropper on the wire (`src/net/secure.test.ts`).
+- `src/net/connect.ts`: picks relay (online) or same-device tabs.
+- The **host's phone is the referee** (as before). It must keep the table screen open; the app requests a screen
+  wake-lock and clients re-join automatically after iOS suspends them (`visibilitychange` / reconnect).
+- Config: `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (the *publishable* key, safe in client code) — set in Vercel
+  and in a git-ignored `.env.local` for local builds. See `env.example`.
+- Room codes are 4 letters; anyone with the code can take an *open* seat before the deal. After the deal only a
+  seat's own token can rejoin it.
+- Not yet verified over the real service: the build sandbox cannot reach Supabase, so the relay is covered by a
+  simulated-relay test and needs a real 4-iPhone test.
+
+## Alternatives considered (earlier plan)
 | Option | Verdict |
 |---|---|
 | **Supabase Realtime + Edge Function authority** | **Recommended for M2.** Works on any network, survives a phone locking, enables resume and leaderboards. The rules engine (plain TypeScript) runs unchanged inside the edge function. |
@@ -24,8 +42,3 @@
   all views and the action log in one transaction (unique constraint stops double-submits).
 - Guests use Supabase anonymous sign-in, so "play without registering" keeps working.
 
-## Infrastructure decision needed (Philip)
-Existing Supabase projects: `mahjong-belgica` and `The Shopping GAme`. To keep Belgica Cards isolated, create a
-**third, dedicated project** `belgica-cards`. On the Free plan an organisation is limited to two active projects,
-so this probably means a paid plan or pausing one project — that's a cost decision, so nothing was created.
-Alternative with zero cost: a separate `cards` schema inside `mahjong-belgica` (weaker isolation).

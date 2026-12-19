@@ -1,7 +1,7 @@
 // Environments. Two kinds:
 //  - painted scenes (public/env/<id>/manifest.json): artwork + data describing what moves on it
 //    (twinkling lights, water shimmer, snow, slow camera drift, music). Adding one = a folder, no code.
-//  - CSS sketches (chalet, mansion, felt): lightweight fallbacks.
+//  - CSS sketches (felt): lightweight fallbacks.
 // Everything animates with compositor-only CSS except snow (one small canvas, capped, 30 fps).
 // Reduce-motion and low-power freeze it all; hidden tabs pause it.
 import { h } from './dom';
@@ -18,8 +18,6 @@ export interface SceneManifest {
 export interface EnvInfo { id: string; name: string; blurb: string; thumb?: string; placeholder?: boolean }
 
 const SKETCHES: EnvInfo[] = [
-  { id: 'chalet', name: 'Christmas Chalet', blurb: 'Fairy lights, a frosted window and quiet snowfall.' },
-  { id: 'mansion', name: 'Candlelit Mansion', blurb: 'Dark walnut, brass and two restless candles.' },
   { id: 'felt', name: 'Classic Green Felt', blurb: 'The honest card table. Nothing moves.' }
 ];
 const scenes = new Map<string, { m: SceneManifest; base: string }>();
@@ -37,17 +35,18 @@ export async function loadScenes(root = import.meta.env.BASE_URL): Promise<void>
   try {
     const fresh = `?t=${Date.now()}`;
     const ids: string[] = await (await fetch(`${root}env/index.json${fresh}`, { cache: 'no-store' })).json();
-    await Promise.all(ids.map(async (id) => {
+    const loaded = await Promise.all(ids.map(async (id) => {
       try {
         const base = `${root}env/${id}/`;
         const m = (await (await fetch(base + 'manifest.json' + fresh, { cache: 'no-store' })).json()) as SceneManifest;
-        if (m.id && m.portrait?.src) scenes.set(m.id, { m, base });
-      } catch { /* skip broken scene */ }
+        return m.id && m.portrait?.src ? { m, base } : null;
+      } catch { return null; /* skip broken scene */ }
     }));
+    for (const l of loaded) if (l) scenes.set(l.m.id, l); // index.json order, so the first listed is the default
   } catch { /* offline: sketches still work */ }
 }
 export const hasScene = (id: string): boolean => scenes.has(id) || SKETCHES.some((s) => s.id === id);
-export const defaultEnv = (): string => scenes.keys().next().value ?? 'chalet';
+export const defaultEnv = (): string => scenes.keys().next().value ?? 'felt';
 
 export class Environment {
   readonly el: HTMLElement;
@@ -84,15 +83,7 @@ export class Environment {
     this.el.replaceChildren();
     if (scene) return this.buildScene(scene.m, scene.base);
     music.setPlaylist([]);
-    if (id === 'chalet') {
-      const lights = h('div', { class: 'lights' });
-      for (let i = 0; i < 18; i++) lights.append(h('i', { style: `--i:${i}` }));
-      this.canvas = h('canvas', { class: 'snow' });
-      this.el.append(h('div', { class: 'window' }, this.canvas), lights, h('div', { class: 'vignette' }));
-      this.startSnow();
-    } else if (id === 'mansion') {
-      this.el.append(h('div', { class: 'candle c1' }, h('b'), h('span')), h('div', { class: 'candle c2' }, h('b'), h('span')), h('div', { class: 'vignette' }));
-    } else this.el.append(h('div', { class: 'vignette' }));
+    this.el.append(h('div', { class: 'vignette' }));
     this.el.append(this.frame());
   }
 
