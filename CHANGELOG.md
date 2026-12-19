@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.4 — Defaults match Phil's settings
+- New installs start with Phil's volume mix: card sounds 70%, ambience 60%, music 55%, celebrations 80% (jester on, Show me online on, other toggles off). Existing players keep what they already chose.
+
 ## 0.8.3 — Everyone registers a name
 - On first launch (and for existing players who have no name yet) a welcome screen asks for a name before anything else; "Guest", "Host" and "You" are not accepted. The name is used in Family online, invitations and at online tables. It can be changed in Settings → Your name.
 
