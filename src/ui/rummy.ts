@@ -186,7 +186,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, gameTitle('Rummy'), h('div', { class: 'stats' }, roundEl)),
       h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪'),
-      rulesButton('rummy'), exitButton(nav, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
+      rulesButton('rummy'), exitButton(nav, SAVE, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
     ),
     banner, board,
     h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)

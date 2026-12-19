@@ -37,7 +37,7 @@ export function mountKlondike(nav: Nav): Screen {
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, gameTitle('Klondike'), h('div', { class: 'stats' }, h('span', {}, 'Score ', scoreEl), h('span', {}, 'Moves ', movesEl), h('span', {}, timeEl))),
       h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'),
-      rulesButton('klondike'), exitButton(nav)
+      rulesButton('klondike'), exitButton(nav, SAVE)
     ),
     board,
     h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, autoBtn, drawSeg)

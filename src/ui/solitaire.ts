@@ -37,7 +37,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, gameTitle((kind === 'freecell' ? 'FreeCell' : 'Spider')), h('div', { class: 'stats' }, info1, info2)),
-      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'), rulesButton(kind), exitButton(nav)),
+      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'), rulesButton(kind), exitButton(nav, KEY(kind))),
     board,
     h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, finishBtn));
 
