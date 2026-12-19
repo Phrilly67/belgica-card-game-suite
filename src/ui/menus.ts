@@ -33,8 +33,18 @@ const fan = (deck: string): HTMLElement =>
     return c;
   }));
 
+/** Invite someone to the app itself (not a table): share sheet, else copy the link. */
+async function inviteFriends(note: HTMLElement): Promise<void> {
+  const url = `${location.origin}${location.pathname}`;
+  const text = 'Come and play cards with me on Belgica Cards — Klondike, Rummy, Hearts, Bridge and more.';
+  try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); note.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
+  catch { note.textContent = `Send them this link: ${url}`; }
+}
+
 export function mountHome(nav: Nav): Screen {
   const { root, env } = shell('home');
+  const inviteNote = h('p', { class: 'note', style: 'margin-top:6px;min-height:1.2em' });
   root.append(h('div', { class: 'center' },
     fan(settings().deck),
     h('div', { class: 'eyebrow' }, 'The family card table'),
@@ -44,7 +54,10 @@ export function mountHome(nav: Nav): Screen {
       h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
       h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
       h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
-    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush')));
+    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush'),
+    h('div', { class: 'stack', style: 'margin-top:12px' },
+      h('button', { class: 'btn invite-friends', onclick: () => void inviteFriends(inviteNote) }, '👋 Invite friends')),
+    inviteNote));
   return { el: root, destroy: () => env.destroy() };
 }
 

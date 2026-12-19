@@ -310,3 +310,7 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 
 /* won-trick piles */
 .pilecount { position: absolute; transform: translateX(-50%); z-index: 41; padding: 1px 7px; border-radius: 99px; background: rgba(10, 16, 32, .85); border: 1px solid rgba(230, 205, 138, .6); color: var(--gold); font: 700 11px var(--sans); pointer-events: none; white-space: nowrap; }
+
+/* green Invite friends button (home) */
+.btn.invite-friends { background: linear-gradient(180deg, #38c172 0%, #1f9d55 55%, #167a42 100%); color: #fff; border: 2px solid #8be6ae; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); box-shadow: 0 2px 12px rgba(31, 157, 85, .5); }
+.btn.invite-friends:active { filter: brightness(.92); }

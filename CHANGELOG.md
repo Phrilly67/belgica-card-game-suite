@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.6 — Invite friends
+- Green **Invite friends** button at the bottom of the main screen: opens the phone's share sheet with a link to the game (copies the link where sharing isn't available).
+
 ## 0.7.5 — Cancel button
 - Klondike, Spider and FreeCell have a **✕ Cancel** button. With a card selected it drops the selection; otherwise it asks to cancel the game (discarding the saved game) and returns to the games menu.
 
