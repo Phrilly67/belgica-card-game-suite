@@ -14,7 +14,8 @@ import { Jester, celebrate } from './fx';
 import { Nav } from './nav';
 import { friendsPanel } from './menus';
 import { presence } from '../net/presence';
-import { onSettings, settings } from './settings';
+import { onSettings, ownLook, setLookOverride, settings } from './settings';
+import { listDecks, preloadDeck } from '../decks/registry';
 import { SpriteLayer } from './sprites';
 import { mutateStats } from './stats';
 
@@ -104,6 +105,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   // ---------- controller ----------
   let ctl: Controller;
+  let hostRef: TableHost | null = null;
   const relays: { status: RelayStatus; onStatus: (s: RelayStatus) => void }[] = [];
   let rejoin: (() => void) | null = null; // remote seats: ask the host for the current view again
   let room = params.room ?? newRoomCode();
@@ -114,6 +116,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     let token: string | undefined;
     try { token = localStorage.getItem(`bc.seat.${room}`) ?? undefined; } catch { /* ignore */ }
     client.onChange(() => {
+      const lk = client.look; // the host's deck, card back and scene
+      if (lk && listDecks().some((d) => d.id === lk.deck)) { preloadDeck(lk.deck); setLookOverride(lk); }
       if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
     });
     const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
@@ -128,6 +132,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (snap) room = snap.room;
     const n = snap?.seats.length ?? params.players ?? 3;
     const host = new TableHost(room, n, params.target ?? snap?.target ?? 100, snap);
+    host.look = ownLook();
+    hostRef = host;
     host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
     if (!snap) {
       const ops = params.opponents ?? [];
@@ -673,7 +679,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     render();
   });
   preloadCrowd();
-  const offSettings = onSettings((s) => layer.setSkin(s.deck, s.back));
+  const offSettings = onSettings((s) => {
+    layer.setSkin(s.deck, s.back);
+    if (hostRef) { const o = ownLook(); if (JSON.stringify(o) !== JSON.stringify(hostRef.look)) hostRef.setLook(o); }
+  });
 
   // ---------- phone-to-phone upkeep ----------
   let wake: { release(): Promise<void> } | null = null;
@@ -702,6 +711,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     el: root,
     destroy() {
       presence.hosting(undefined);
+      setLookOverride(null);
       friendsBox?.destroy();
       offChange();
       offSettings();

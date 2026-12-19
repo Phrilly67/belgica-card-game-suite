@@ -24,6 +24,8 @@ export interface LobbySeat {
   connected?: boolean;
 }
 
+export interface Look { deck: string; back: string; env: string }
+
 export interface HostSnapshot {
   room: string;
   seats: Seat[];
@@ -39,6 +41,9 @@ export class TableHost {
   private listeners = new Set<() => void>();
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   aiDelay = 900;
+  /** the host's chosen deck, card back and scene: guests display the table the way the host sees it */
+  look: Look | null = null;
+  setLook(l: Look): void { this.look = l; this.changed(); }
 
   constructor(readonly room: string, players: number, readonly target = 100, snapshot?: HostSnapshot) {
     this.seats = snapshot
@@ -156,11 +161,11 @@ export class TableHost {
   }
 
   private changed(): void {
-    if (!this.state || this.state.version === 0) this.send('*', 'lobby', { seats: this.lobby(), started: !!this.state });
+    if (!this.state || this.state.version === 0) this.send('*', 'lobby', { seats: this.lobby(), started: !!this.state, look: this.look });
     if (this.state) {
       this.seats.forEach((s, i) => {
         if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId)
-          this.send(s.clientId, 'view', { view: viewFor(this.state!, i) });
+          this.send(s.clientId, 'view', { view: viewFor(this.state!, i), look: this.look });
       });
     }
     this.listeners.forEach((f) => f());
@@ -195,6 +200,7 @@ export class TableClient {
   token = '';
   view: RummyView | null = null;
   lobby: LobbySeat[] = [];
+  look: Look | null = null;
   started = false;
   lastError = '';
   private off: () => void;
@@ -232,9 +238,11 @@ export class TableClient {
       this.token = d.token;
     } else if (m.kind === 'view') {
       this.view = d.view as RummyView;
+      if (d.look) this.look = d.look as Look;
     } else if (m.kind === 'lobby') {
       this.lobby = d.seats;
       this.started = d.started;
+      if (d.look) this.look = d.look as Look;
     } else if (m.kind === 'rejected') {
       this.lastError = String(d.reason);
     }

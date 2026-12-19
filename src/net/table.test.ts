@@ -107,3 +107,19 @@ describe('reconnection', () => {
     expect(JSON.stringify(viewFor(resumed.state!, 0))).toBe(JSON.stringify(viewFor(host.state!, 0)));
   });
 });
+
+describe('table look', () => {
+  it('guests receive the host deck, back and scene in the lobby and again when it changes', async () => {
+    const hub = new MemoryHub();
+    const host = new TableHost('LOOK', 2);
+    host.look = { deck: 'christmas-v1', back: 'sparkling-gold', env: 'bruges-christmas' };
+    host.addChannel(hub.create());
+    const c = new TableClient('LOOK', hub.create());
+    c.join('Guest');
+    await settle();
+    expect(c.look).toEqual({ deck: 'christmas-v1', back: 'sparkling-gold', env: 'bruges-christmas' });
+    host.setLook({ deck: 'jumbo-4c', back: 'xmas-ornate', env: 'antwerp' });
+    await settle();
+    expect(c.look?.deck).toBe('jumbo-4c');
+  });
+});
