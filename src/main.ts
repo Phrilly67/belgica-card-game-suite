@@ -8,6 +8,7 @@ import { mountKlondike } from './ui/klondike';
 import { GinParams, mountGin } from './ui/gin';
 import { SolParams, mountSolitaire } from './ui/solitaire';
 import { HeartsParams, mountHearts } from './ui/hearts';
+import { TrumpsParams, mountTrumps } from './ui/trumps';
 import { BridgeParams, mountBridge } from './ui/bridge';
 import { RushParams, mountRush } from './ui/rush';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
@@ -58,6 +59,7 @@ const nav: Nav = {
       case 'freecell': s = mountSolitaire(nav, { game: 'freecell', ...(params as Partial<SolParams>) }); break;
       case 'spider': s = mountSolitaire(nav, { game: 'spider', ...(params as Partial<SolParams>) }); break;
       case 'hearts': s = mountHearts(nav, params as HeartsParams); break;
+      case 'trumps': s = mountTrumps(nav, params as TrumpsParams); break;
       case 'bridge': s = mountBridge(nav, params as BridgeParams); break;
       case 'rush': s = mountRush(nav, params as RushParams); break;
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;

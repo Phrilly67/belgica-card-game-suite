@@ -7,6 +7,8 @@ import { Nav } from './nav';
 import { hasSavedGin } from './gin';
 import { hasSavedSol } from './solitaire';
 import { hasSavedHearts } from './hearts';
+import { hasSavedTrumps } from './trumps';
+import { RULES } from './rules';
 import { hasSavedBridge } from './bridge';
 import { hasSavedRush } from './rush';
 import { hasSavedRummy } from './rummy';
@@ -99,8 +101,17 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
 export function mountGames(nav: Nav): Screen {
   const { root, env } = shell();
   const saved = (k: string): boolean => { try { return !!localStorage.getItem(k); } catch { return false; } };
-  const live = (title: string, blurb: string, tag: string, go: () => void) =>
-    h('button', { class: 'tile', onclick: go }, h('span', { class: 'badge live' }, tag), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
+  const showRules = (key: string): void => {
+    const r = RULES[key];
+    const ov = h('div', { class: 'overlay', onclick: (e: Event) => { if (e.target === ov) ov.remove(); } }, h('div', { class: 'panel rules' },
+      h('h2', {}, r.title), h('p', { class: 'goal' }, r.goal), h('ul', {}, ...r.points.map((p) => h('li', {}, p))),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => ov.remove() }, 'Got it'))));
+    root.append(ov);
+  };
+  const live = (title: string, blurb: string, tag: string, go: () => void, rules?: string) =>
+    h('div', { class: 'tilewrap' },
+      h('button', { class: 'tile', onclick: go }, h('span', { class: 'badge live' }, tag), h('h3', {}, title), h('div', { class: 'muted' }, blurb)),
+      rules ? h('button', { class: 'infobtn', 'aria-label': `Rules of ${title}`, onclick: () => showRules(rules) }, 'i') : null);
   const klSaved = saved('bc.klondike.v1');
   const friends = onlineAvailable() ? friendsPanel(nav) : null;
   root.append(
@@ -109,15 +120,16 @@ export function mountGames(nav: Nav): Screen {
       friends ? h('div', { class: 'stack', style: 'margin:0 auto 12px' }, h('button', { class: 'btn invite-friends big', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''] }) }, '👪 Play Rummy online with family')) : null,
       friends ? friends.el : null,
       h('div', { class: 'grid' },
-        live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike')),
-        live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup')),
-        hasSavedGin() ? live('Resume Gin Rummy', 'Pick up your unfinished hand.', 'Continue', () => nav.go('gin', { resume: true })) : null,
-        hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true })) : null,
-        live('Hearts', hasSavedHearts() ? 'Your game is waiting.' : 'Dodge the hearts and the Queen of spades. You and three computer players.', hasSavedHearts() ? 'Continue' : 'Play', () => nav.go('hearts', { resume: hasSavedHearts() })),
-        live('Spider', hasSavedSol('spider') ? 'Your game is waiting.' : 'Build eight runs from King to Ace. One, two or four suits.', hasSavedSol('spider') ? 'Continue' : 'Play', () => nav.go('spider', { resume: hasSavedSol('spider') })),
-        live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') })),
-        live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() })),
-        live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }))),
+        live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike'), 'klondike'),
+        live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup'), 'rummy'),
+        hasSavedGin() ? live('Resume Gin Rummy', 'Pick up your unfinished hand.', 'Continue', () => nav.go('gin', { resume: true }), 'rummy') : null,
+        hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true }), 'rummy') : null,
+        live('Hearts', hasSavedHearts() ? 'Your game is waiting.' : 'Dodge the hearts and the Queen of spades. You and three computer players.', hasSavedHearts() ? 'Continue' : 'Play', () => nav.go('hearts', { resume: hasSavedHearts() }), 'hearts'),
+        live('Trumps', hasSavedTrumps() ? 'Your match is waiting.' : 'You and North against West and East. The caller names the trump suit; can\'t follow suit? Trump in!', hasSavedTrumps() ? 'Continue' : 'Play', () => nav.go('trumps', { resume: hasSavedTrumps() }), 'trumps'),
+        live('Spider', hasSavedSol('spider') ? 'Your game is waiting.' : 'Build eight runs from King to Ace. One, two or four suits.', hasSavedSol('spider') ? 'Continue' : 'Play', () => nav.go('spider', { resume: hasSavedSol('spider') }), 'spider'),
+        live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
+        live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
+        live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
@@ -247,6 +259,7 @@ export function mountStats(nav: Nav): Screen {
     h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Rummy'),
     row('Rounds played', String(s.rummy.rounds)), row('Rounds won', String(s.rummy.roundsWon)), row('Matches won', String(s.rummy.matchesWon)),
     ...(s.gin ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Gin Rummy'), row('Hands won', `${s.gin.handsWon} of ${s.gin.hands}`), row('Matches won', String(s.gin.matchesWon))] : []),
+    ...(s.trumps ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Trumps'), row('Rounds played', String(s.trumps.rounds)), row('Matches won', String(s.trumps.matchesWon))] : []),
     ...(s.hearts ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Hearts'), row('Rounds played', String(s.hearts.rounds)), row('Matches won', String(s.hearts.matchesWon))] : []),
     ...(s.freecell ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'FreeCell'), row('Games won', `${s.freecell.won} of ${s.freecell.played}`)] : []),
     ...(s.spider ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Spider'), row('Games won', `${s.spider.won} of ${s.spider.played}`)] : []),

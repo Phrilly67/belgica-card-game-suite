@@ -10,6 +10,7 @@ import { Jester, celebrate } from './fx';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
+import { OPP_FAN, drawFan } from './oppfan';
 import { mutateStats } from './stats';
 
 const SAVE = 'bc.rush.v1';
@@ -108,7 +109,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     oppEl.replaceChildren(...Array.from({ length: state.n - 1 }, (_, i) => i + 1).map((p) => h('div', { class: `opp${v.turn === p && v.phase === 'play' ? ' turn' : ''}` }, h('b', {}, nm(p)), h('span', {}, `${v.counts[p]} card${v.counts[p] === 1 ? '' : 's'}${v.counts[p] === 1 ? ' · BEL!' : ''}`))));
     const keep = new Set<string>();
     const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; face?: string; delay?: number } = {}): void => { keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from, delay: ex.delay }, ex.face ?? id); };
-    const pilesY = Math.round(Math.max(8, (H - ch * 2.1 - m) * 0.42));
+    const pilesY = Math.round(Math.max(Math.round(4 + ch * OPP_FAN + m + 4), (H - ch * 2.1 - m) * 0.42));
     pile.draw = { x: Math.round(W / 2 - cw - cw * 0.14), y: pilesY };
     pile.disc = { x: Math.round(W / 2 + cw * 0.14), y: pilesY };
     for (let i = 0; i < Math.min(3, v.drawCount); i++) put(`draw-${i}`, pile.draw.x - i * 1.5, pile.draw.y - i * 1.5, 1 + i, false, { face: '' });
@@ -123,6 +124,13 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
       put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: !layer.has(c.id) ? { x: pile.draw.x, y: pile.draw.y, up: false } : undefined, delay: fresh ? i * 45 : 0 });
       const el = layer.el(c.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!ok && !ok.has(c.id));
     });
+    // the other players' hands, face down, under their names
+    const lr = layerEl.getBoundingClientRect();
+    for (let p = 1; p < state.n; p++) {
+      const chip = oppEl.children[p - 1] as HTMLElement | undefined, r = chip?.getBoundingClientRect();
+      const cx = r ? r.left - lr.left + r.width / 2 : W / 2, span = Math.max(r?.width ?? 90, 90);
+      drawFan(layer, keep, `opp-${p}`, v.counts[p], { cx, cy: 4 + (ch * OPP_FAN) / 2, axis: 'h', side: 'top', maxSpan: span }, { W, H, cw, ch, m }, { x: pile.draw.x, y: pile.draw.y });
+    }
     layer.prune(keep);
     dot.style.top = `${pilesY + ch + 6}px`;
     dot.innerHTML = `<span class="colourdot" style="background:${COLOUR_HEX[v.colour]}"></span>${SUIT_NAMES[v.colour]}${v.pending ? ` · +${v.pending} pending` : ''}`;

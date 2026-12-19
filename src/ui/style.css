@@ -323,3 +323,24 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .overlay.lobby.guest { background: transparent; place-items: end center; pointer-events: none; padding-bottom: 96px; }
 .overlay.lobby.guest .panel { pointer-events: auto; background: linear-gradient(rgba(23, 34, 63, .92), rgba(14, 22, 48, .92)); padding: 14px 18px 14px; }
 .overlay.lobby.guest .panel h2 { font-size: 22px; }
+
+/* ----- trumps ----- */
+.trumpbadge { position: absolute; left: 8px; top: 6px; z-index: 3; padding: 4px 12px; border-radius: 99px; background: rgba(10, 16, 32, .85); border: 1.5px solid var(--gold); color: var(--ivory); font: 700 13px var(--sans); pointer-events: none; }
+.trumpbadge.red { color: #ff8d8d; }
+.callpick { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); z-index: 6; padding: 14px 16px 16px; border-radius: 18px; background: rgba(10, 16, 32, .9); border: 1.5px solid var(--gold); text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+.callpick .calltitle { font: 700 15px var(--serif); color: var(--gold); margin-bottom: 10px; }
+.callrow { display: flex; gap: 10px; }
+.suitbtn { width: 58px; height: 64px; border-radius: 12px; border: 2px solid var(--gold); background: #fbf6e6; color: #14121a; font: 700 34px/1 var(--sans); cursor: pointer; }
+.suitbtn.red { color: #c4202e; }
+.suitbtn:active { transform: scale(.95); }
+.card.trumpcard .face { box-shadow: 0 0 0 2px rgba(230, 205, 138, .85), 0 0 12px rgba(230, 205, 138, .5); }
+
+/* ----- game card info buttons ----- */
+.tilewrap { position: relative; display: flex; }
+.tilewrap > .tile { flex: 1; padding-bottom: 46px; }
+.infobtn { position: absolute; right: 10px; bottom: 10px; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--gold); background: rgba(10, 16, 32, .85); color: var(--gold); font: italic 700 18px/1 var(--serif); cursor: pointer; display: grid; place-items: center; padding: 0; touch-action: manipulation; }
+.infobtn:active { transform: scale(.92); }
+.panel.rules { text-align: left; max-height: 82vh; overflow-y: auto; }
+.panel.rules h2 { margin-top: 0; }
+.panel.rules .goal { font-weight: 600; color: var(--gold); }
+.panel.rules ul { padding-left: 20px; margin: 8px 0 14px; display: grid; gap: 7px; font-size: 14px; line-height: 1.35; }
