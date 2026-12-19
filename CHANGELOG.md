@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 — Guests see the table while waiting
+- Invited players now land on the real table (host's scene and deck, a deck waiting to be dealt) with a small "You are in!" sheet, instead of a full-screen "waiting for host" panel.
+- If you invited family from the Family online list, the game **deals automatically** (3-second countdown) once everyone you invited has sat down. Start game still works any time.
+- Online hosts without a name set show as "Host" rather than "You".
+
 ## 0.8.1 — Fewer decks, new default
 - The deck picker now offers only **Belgica Jumbo Classic** and **Belgica Christmas High-Visibility**. Ivory, Christmas Collection, Christmas Jumbo and Belgica Jumbo are hidden (still installed, so nothing breaks).
 - **Belgica Jumbo Classic** is the default for new installs; anyone with a hidden deck selected is moved to it.

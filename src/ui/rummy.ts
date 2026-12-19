@@ -140,7 +140,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
     if (!snap) {
       const ops = params.opponents ?? [];
-      host.seats[0] = { kind: 'human', name: settings().playerName.trim() || 'You', connected: true };
+      host.seats[0] = { kind: 'human', name: settings().playerName.trim() || (params.share ? 'Host' : 'You'), connected: true };
       for (let i = 1; i < n; i++) if (!params.share) host.setSeatAi(i, ops[i - 1] ?? PERSONALITIES[1].id);
       else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
     }
@@ -515,7 +515,9 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   }
 
   const inviteNote = h('p', { class: 'note' });
-  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined) }) : null;
+  const invitedIds = new Set<string>(params.invite ?? []);
+  let autoStart = 0;
+  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined), onInvite: (id) => invitedIds.add(id) }) : null;
   async function copyInvite(link: string, code: string): Promise<void> {
     try { await navigator.clipboard.writeText(`Join my Belgica Rummy table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
     catch { inviteNote.textContent = `Tell them the code: ${code}`; }
@@ -528,6 +530,9 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
     root.querySelector('.lobby')?.remove();
+    if (!L.W) layout();
+    // the empty table already shows a deck waiting to be dealt (removed again by the first real render)
+    if (L.W) for (let i = 0; i < 6; i++) layer.place(`lobby-${i}`, { x: Math.round(L.W / 2 - L.cw / 2) + i * 1.5, y: Math.round(L.H * 0.2) - i * 1.5, z: 1 + i, up: false, rot: (i - 3) * 2 }, '');
     const seats = lob?.seats ?? [];
     const link = `${location.origin}${location.pathname}?join=${lob?.room ?? room}`;
     const code = lob?.room ?? room;
@@ -550,13 +555,24 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
             h('button', { class: 'btn small', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel')),
           inviteNote,
           h('p', { class: 'note' }, `Table code ${code} — only needed if someone joins by hand.`)))
-      : h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
+      : h('div', { class: 'overlay lobby guest' }, h('div', { class: 'panel' },
           h('div', { class: 'eyebrow' }, 'Family table · Rummy'),
-          h('h2', { style: 'margin:4px 0 8px' }, 'You are in'),
-          h('p', { class: 'muted' }, 'Waiting for the host to start the game…'),
+          h('h2', { style: 'margin:4px 0 8px' }, 'You are in!'),
+          h('p', { class: 'muted' }, `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} will deal the cards in a moment. Your table is ready.`),
           ...seatRows, status,
           h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Leave'))));
     root.append(el);
+    if (ctl.isHost && invitedIds.size && !autoStart && seats.filter((s) => s.kind === 'human').length - 1 >= invitedIds.size) {
+      // everyone who was invited has sat down: deal automatically after a short countdown
+      let n = 3;
+      inviteNote.textContent = `Everyone is here — dealing in ${n}…`;
+      autoStart = window.setInterval(() => {
+        n--;
+        if (n <= 0) { window.clearInterval(autoStart); if (ctl.lobby()) { presence.hosting(undefined); ctl.start(); } }
+        else inviteNote.textContent = `Everyone is here — dealing in ${n}…`;
+      }, 1000);
+      inviteTimers.push(autoStart);
+    }
     if (ctl.isHost && params.share) presence.hosting(lob?.room ?? room);
   }
 
@@ -723,7 +739,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     el: root,
     destroy() {
       presence.hosting(undefined);
-      inviteTimers.forEach((x) => window.clearTimeout(x));
+      inviteTimers.forEach((x) => { window.clearTimeout(x); window.clearInterval(x); });
       setLookOverride(null);
       friendsBox?.destroy();
       offChange();
