@@ -6,7 +6,8 @@ import {
   GinAction, GinState, GinView, KNOCK_MAX, analyze, applyAction, chooseAction, deadwoodOf, newHand, nextHand, viewFor
 } from '../games/gin/engine';
 import { randomSeed } from '../core/cards';
-import { sfx } from './audio';
+import { preloadCrowd, sfx } from './audio';
+import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
@@ -128,10 +129,10 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const n = order.length;
     const gap = cw * 0.22;
     const nGaps = Math.max(0, groups.length - 1);
-    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw - nGaps * gap) / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw * 1.35 - nGaps * gap) / (n - 1)) : 0;
     const total = cw + step * (n - 1) + nGaps * gap;
     let x = Math.round((W - total) / 2);
-    const handY = H - ch - m * 0.5, lift = ch * 0.3;
+    const handY = H - ch - m * 0.5 - ch * FAN_DROP, lift = ch * 0.3;
     const keep = new Set<string>();
     const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; rot?: number; cardId?: string; from?: { x: number; y: number; up?: boolean } } = {}): void => {
       keep.add(id);
@@ -160,7 +161,8 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
       for (const c of g) {
         const sel = selected.id === c.id;
         const from = fresh && dealt ? { x: pile.stock.x, y: pile.stock.y, up: false } : undefined;
-        put(c.id, x, sel ? handY - lift : handY, 100 + gi, true, { from });
+        const fp = fanAt(gi, n, ch);
+        put(c.id, x, handY + fp.dy - (sel ? lift : 0), 100 + gi, true, { from, rot: fp.rot });
         layer.el(c.id)?.classList.toggle('sel', sel);
         x += step; gi++;
       }
@@ -193,7 +195,8 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const v = view(), r = v.result!;
     const won = r.winner === ME;
     mutateStats((s) => { s.gin ??= { hands: 0, handsWon: 0, matchesWon: 0 }; s.gin.hands++; if (won) s.gin.handsWon++; if (v.matchWinner === ME) s.gin.matchesWon++; });
-    if (won) { sfx.win(); celebrate(root); }
+    if (won) { sfx.win(); sfx.cheer(); celebrate(root); }
+    else if (r.winner !== null) sfx.boo();
     else if (r.winner === OPP) jester.say(`${persona.name}: “${persona.quips.win[0]}”`, true);
     const label: Record<string, string> = { knock: 'knocked', gin: 'went Gin!', bigGin: 'went Big Gin!', undercut: 'was undercut', draw: '' };
     const title = v.matchWinner !== null ? (v.matchWinner === ME ? 'You win the match!' : `${persona.name} wins the match`)
@@ -246,6 +249,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     }
   });
 
+  preloadCrowd();
   const ro = new ResizeObserver(() => { if (!board.clientWidth) return; layout(); render(); });
   requestAnimationFrame(() => { layout(); ro.observe(board); render(); });
   (window as unknown as { __bcDebug: unknown }).__bcDebug = { gin: () => state, ginView: view, ginAct: (a: GinAction) => run(a) };

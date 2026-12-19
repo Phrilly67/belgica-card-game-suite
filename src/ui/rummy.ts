@@ -6,7 +6,8 @@ import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engi
 import { HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
 import { MemoryHub, newRoomCode } from '../net/transport';
 import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
-import { sfx } from './audio';
+import { FAN_DROP, fanAt } from './fan';
+import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
@@ -171,7 +172,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   let endShown = false;
   let errTimer = 0;
   let hitEls: HTMLElement[] = [];
-  const handGeom = { x0: 0, step: 30, y: 0 };
+  const handGeom = { x0: 0, step: 30, y: 0, n: 0 };
   const pileXY = { stock: { x: 0, y: 0 }, discard: { x: 0, y: 0 } };
   const meldRects = new Map<number, { x: number; y: number; w: number; h: number }>();
   /** where a card dragged from a pile was let go: the drawn card starts its glide from there */
@@ -283,7 +284,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const { cw, ch, m, W, H } = L;
     const gap = Math.round(cw * 0.25);
     const lift0 = ch * 0.3;
-    const handY0 = H - ch - m * 0.5;
+    const handY0 = H - ch - m * 0.5 - ch * FAN_DROP;
     const FAN = 0.42; // opponents' face-down hands at 42 % size
     const fanTop = 4;
     const baseTop = Math.round(fanTop + ch * FAN + m * 0.9);
@@ -291,11 +292,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     pileXY.stock = { x: Math.round(W / 2 - cw - gap / 2), y: pilesY };
     pileXY.discard = { x: Math.round(W / 2 + gap / 2), y: pilesY };
     const lift = ch * 0.3;
-    const handY = H - ch - m * 0.5;
+    const handY = H - ch - m * 0.5 - ch * FAN_DROP;
     const n = v.hand.length;
-    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw) / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw * 1.35) / (n - 1)) : 0; // 1.35: room for the tilted end cards
     const x0 = Math.round((W - (cw + step * (n - 1))) / 2);
-    Object.assign(handGeom, { x0, step, y: handY });
+    Object.assign(handGeom, { x0, step, y: handY, n });
 
     const keep = new Set<string>();
     const myTurn = v.turn === me && v.phase !== 'ended';
@@ -389,7 +390,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
         if (fresh) delay = i * 70;
       }
       const sel = selected.has(id);
-      put(id, x0 + i * step, handY - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, cardId: byId.get(id)!.id });
+      const fp = fanAt(i, n, ch);
+      put(id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, rot: fp.rot, cardId: byId.get(id)!.id });
     });
     layer.prune(keep);
     pendingDraw = null;
@@ -474,8 +476,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       if (won) s.rummy.roundsWon++;
       if (v.matchWinner === me) s.rummy.matchesWon++;
     });
+    if (v.winner !== null && !won) sfx.boo();
     if (won) {
       sfx.win();
+      sfx.cheer();
       celebrate(root);
       jester.say('Rummy! And not a speculoos crumb out of place.', true);
     } else if (v.winner !== null) {
@@ -589,7 +593,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
         handOrder.splice(cur, 1);
         handOrder.splice(idx, 0, drag.id);
         handOrder.forEach((id, i) => {
-          if (id !== drag!.id) layer.place(id, { x: handGeom.x0 + i * handGeom.step, y: handGeom.y - (selected.has(id) ? L.ch * 0.3 : 0), z: 1000 + i, up: true });
+          if (id !== drag!.id) layer.place(id, { x: handGeom.x0 + i * handGeom.step, y: handGeom.y + fanAt(i, handGeom.n, L.ch).dy - (selected.has(id) ? L.ch * 0.3 : 0), z: 1000 + i, up: true, rot: fanAt(i, handGeom.n, L.ch).rot });
         });
       }
     }
@@ -656,6 +660,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     layout();
     render();
   });
+  preloadCrowd();
   const offSettings = onSettings((s) => layer.setSkin(s.deck, s.back));
 
   // ---------- phone-to-phone upkeep ----------

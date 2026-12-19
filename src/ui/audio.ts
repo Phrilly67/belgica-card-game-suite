@@ -80,7 +80,45 @@ function tone(freq: number, dur: number, gain: number, delay = 0, bus: 'sfx' | '
   o.stop(t + dur + 0.05);
 }
 
+// ---- crowd clips (public/sfx/crowd/clap-1..3, boo-1..3): applause for the winner, booing for everyone else ----
+const crowdCache = new Map<string, Promise<AudioBuffer | null>>();
+const lastPick: Record<string, number> = {};
+function crowdClip(name: string): Promise<AudioBuffer | null> {
+  let p = crowdCache.get(name);
+  if (!p) {
+    p = (async () => {
+      const c = ensure();
+      if (!c) return null;
+      try {
+        const r = await fetch(`${import.meta.env.BASE_URL}sfx/crowd/${name}.m4a`);
+        if (!r.ok) return null;
+        return await c.decodeAudioData(await r.arrayBuffer());
+      } catch { return null; }
+    })();
+    crowdCache.set(name, p);
+  }
+  return p;
+}
+/** Plays one of the three clips of a kind at random (never the same one twice in a row). */
+async function crowd(kind: 'clap' | 'boo'): Promise<void> {
+  const c = ensure();
+  if (!c || !buses) return;
+  let k = 1 + Math.floor(Math.random() * 3);
+  if (k === lastPick[kind]) k = (k % 3) + 1;
+  lastPick[kind] = k;
+  const buf = await crowdClip(`${kind}-${k}`);
+  if (!buf) return;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.connect(buses.celebration);
+  src.start();
+}
+/** Warm the cache while a round is being played so the reaction is instant at the end. */
+export function preloadCrowd(): void { for (const n of ['clap-1', 'clap-2', 'clap-3', 'boo-1', 'boo-2', 'boo-3']) void crowdClip(n); }
+
 export const sfx = {
+  cheer: () => void crowd('clap'),
+  boo: () => void crowd('boo'),
   slide: () => burst({ freq: 2400, q: 0.7, dur: 0.09, gain: 0.5 }),
   flip: () => burst({ freq: 4200, q: 1.2, dur: 0.05, gain: 0.45 }),
   place: () => {

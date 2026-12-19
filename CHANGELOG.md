@@ -8,6 +8,8 @@
   deadwood counter, melds grouped in your hand. Engine + 11 tests (300 computer-vs-computer hands).
 - Rummy: play-to **500** added; the "Rummy 500" placeholder tile is gone; family tables open all seats by default.
 - Rummy: opponents' hands shown as face-down fans.
+- **Your hand is held in a fan** (arc + tilt) in Rummy and Gin; dragging and tapping unchanged.
+- **Crowd reactions**: three applause clips for the winner (Klondike, Rummy, Gin), three booing clips for everyone who lost; a stalemate stays quiet. Clips are *synthesised placeholders* (`scripts/make-crowd-sounds.py`); drop real recordings named `clap-1..3.m4a` / `boo-1..3.m4a` into `public/sfx/crowd/` to replace them.
 - Scenes: Christmas Chalet and Candlelit Mansion removed; **Antwerp at Dusk** and **Ghent Graslei** added from the
   Mahjong Belgica artwork (placeholders until Belgica Cards scenes exist). Scene order now follows `index.json`.
 
