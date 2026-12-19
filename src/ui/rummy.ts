@@ -497,7 +497,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (v.phase === 'ended') banner.textContent = '', banner.className = 'banner';
     else if (myTurn) {
       banner.className = 'banner me';
-      banner.textContent = v.phase === 'draw' ? 'Your turn — draw a card' : 'Meld, lay off, then discard';
+      banner.textContent = v.phase === 'draw' ? 'Your turn — draw a card' : 'Meld or add cards to the table, then discard (or put them all down to go out)';
     } else {
       banner.className = 'banner';
       banner.textContent = `${names[v.turn] ?? 'Opponent'} is thinking…`;
