@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.5 — Default card back
+- **Belgica Ornate** (black-gold-red) is the default card back for new installs and for both offered decks. Players still on the old default back are moved to it once; anyone else keeps their choice.
+
 ## 0.8.4 — Defaults match Phil's settings
 - New installs start with Phil's volume mix: card sounds 70%, ambience 60%, music 55%, celebrations 80% (jester on, Show me online on, other toggles off). Existing players keep what they already chose.
 

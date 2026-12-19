@@ -56,6 +56,13 @@ let current: Settings = (() => {
 })();
 // a saved choice of a deck that is no longer offered moves to the default deck
 if (HIDDEN_DECKS.has(current.deck)) current = { ...current, deck: DEFAULT_DECK.deck, back: DEFAULT_DECK.back };
+// one-time: the old default back becomes the new default (Belgica Ornate)
+try {
+  if (!localStorage.getItem('bc.backMig1')) {
+    localStorage.setItem('bc.backMig1', '1');
+    if (current.back === 'ruby-snowflake' || current.back === 'midnight-star') current = { ...current, back: DEFAULT_DECK.back };
+  }
+} catch { /* ignore */ }
 const subs = new Set<(s: Settings) => void>();
 
 /** A table's look (deck, back, scene) pushed by an online host: applied on top of the guest's own settings, never saved. */

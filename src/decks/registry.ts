@@ -38,7 +38,7 @@ const uriCache = new Map<string, string>();
 
 /** Decks still installed (old saves and online tables can use them) but not offered in the picker. */
 export const HIDDEN_DECKS = new Set(['christmas-placeholder', 'christmas-v1', 'christmas-jumbo', 'jumbo-4c']);
-export const DEFAULT_DECK = { deck: 'jumbo-2c', back: 'ruby-snowflake' }; // Belgica Jumbo Classic
+export const DEFAULT_DECK = { deck: 'jumbo-2c', back: 'belgica-ornate' }; // Belgica Jumbo Classic with the Belgian-flag ornate back
 
 export function listDecks(): DeckManifest[] {
   return [...decks.values()];
