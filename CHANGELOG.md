@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.13
+- Gin Rummy simplified: 7 cards, and you go out only by laying down all 7 in one go (every card matched), then discarding. No knocking with cards left over, no Big Gin, no laying off. Button is now "Go out". Winner scores the other hand's points + 25.
+
 ## 0.9.12
 - Colour Rush is now called UNO. "Bel!" is now "UNO!": when you are down to one card you have 5 seconds (countdown on the UNO! button) to call it, otherwise you draw 2. Computer players are held to the same rule. Rules text updated.
 
