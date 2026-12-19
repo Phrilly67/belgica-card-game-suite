@@ -14,6 +14,7 @@ import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSet
 import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
 import { defaults, onSettings, settings, update } from './ui/settings';
+import { presence } from './net/presence';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -25,6 +26,10 @@ function applyClasses(): void {
 }
 applyClasses();
 onSettings(applyClasses);
+// Friends online: join the shared lobby with the chosen name; re-announce when name / visibility change.
+const announce = (): void => { void presence.configure(settings().playerName, settings().showOnline); };
+announce();
+onSettings(announce);
 // No accidental zooming on iPhone (Safari ignores user-scalable=no): block double-tap zoom everywhere.
 // Pinch is left alone on menus on purpose, so if anything ever zooms the player can always pinch back out;
 // the card table itself (touch-action: none) never zooms.

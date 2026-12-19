@@ -12,6 +12,8 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { Nav } from './nav';
+import { friendsPanel } from './menus';
+import { presence } from '../net/presence';
 import { onSettings, settings } from './settings';
 import { SpriteLayer } from './sprites';
 import { mutateStats } from './stats';
@@ -502,10 +504,16 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (ctl.isHost) try { localStorage.removeItem(SAVE); } catch { /* ignore */ }
   }
 
+  const inviteNote = h('p', { class: 'note' });
+  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav) : null;
+  async function copyInvite(link: string, code: string): Promise<void> {
+    try { await navigator.clipboard.writeText(`Join my Belgica Rummy table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
+    catch { inviteNote.textContent = `Tell them the code: ${code}`; }
+  }
   async function invite(link: string, code: string): Promise<void> {
     const text = `Join my Belgica Rummy table — code ${code}`;
     try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url: link }); return; } } catch { return; }
-    try { await navigator.clipboard.writeText(`${text}\n${link}`); banner.textContent = 'Invite copied'; } catch { /* ignore */ }
+    await copyInvite(link, code);
   }
 
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
@@ -522,12 +530,16 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
           : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
           : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'No table with this code yet. Check the code, and that the host still has the table screen open.')
           : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null,
-        ctl.isHost ? h('p', { class: 'note' }, 'Keep this screen open on the host\'s phone: it runs the table for everyone.') : null,
+        ctl.isHost ? h('button', { class: 'btn primary big invitebtn', onclick: () => invite(link, lob?.room ?? room) }, '✉ Invite players') : null,
+        ctl.isHost ? h('button', { class: 'btn small', onclick: () => copyInvite(link, lob?.room ?? room) }, 'Copy invite link') : null,
+        inviteNote,
+        friendsBox ? friendsBox.el : null,
+        ctl.isHost ? h('p', { class: 'note' }, 'Keep this screen open on the host\'s phone: it runs the table for everyone. Friends online see a Join button while this table is open.') : null,
         h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Cancel'),
-          ctl.isHost ? h('button', { class: 'btn', onclick: () => invite(link, lob?.room ?? room) }, 'Invite') : null,
-          ctl.isHost ? h('button', { class: 'btn primary', onclick: () => ctl.start() }, 'Deal (fill empty seats with computer)') : null)));
+          h('button', { class: 'btn', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel'),
+          ctl.isHost ? h('button', { class: 'btn primary', onclick: () => { presence.hosting(undefined); ctl.start(); } }, 'Deal (fill empty seats with computer)') : null)));
     root.append(el);
+    if (ctl.isHost && params.share) presence.hosting(lob?.room ?? room);
   }
 
   // ---------- input ----------
@@ -689,6 +701,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   return {
     el: root,
     destroy() {
+      presence.hosting(undefined);
+      friendsBox?.destroy();
       offChange();
       offSettings();
       document.removeEventListener('visibilitychange', onVisible);

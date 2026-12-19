@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.2 — Invite button and Friends online
+- Family-table lobby: big gold **Invite players** button (share sheet) plus **Copy invite link**.
+- **Friends online**: live list of people with the app open (shared Realtime presence, no accounts, no database). Anyone hosting an open table shows a **Join table** button. Shown on the games screen and in the host lobby.
+- Settings: **Your name** and **Show me online** (on by default; turn off to appear hidden).
+
+## 0.7.1 — New card backs
+- Three new card backs on every deck: **Belgica Ornate**, **Ornate Christmas** and **Sparkling Gold** (gold foil with gently pulsing glitter; pauses in low-power mode and with reduced motion).
+- Backs can declare an `fx` in the deck manifest; `scripts/make-backs.py` generates the art and updates all manifests.
+
 ## 0.7.0 — Five new games, Christmas Jumbo deck, gold navigation
 - **New games**: Hearts (pass 3, shoot the moon, play to 100), Spider (1/2/4 suits, hints, undo), FreeCell (auto-to-foundation, undo, hints),
   Contract Bridge (you + computer North vs West/East; bidding box, scoring with vulnerability; you play both hands when N-S declare) and

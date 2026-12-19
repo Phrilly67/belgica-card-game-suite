@@ -13,6 +13,10 @@ export interface Settings {
   drawCount: 1 | 3;
   /** draw a large, readable rank/suit tab over decks whose own index is small */
   bigIndex: boolean;
+  /** shown to friends in the online list and at family tables */
+  playerName: string;
+  /** appear in other people's "Friends online" list */
+  showOnline: boolean;
 }
 
 const KEY = 'bc.settings.v5';
@@ -31,7 +35,9 @@ export const defaults: Settings = {
   vMusic: 0.4,
   vCelebration: 0.8,
   drawCount: 1,
-  bigIndex: false
+  bigIndex: false,
+  playerName: '',
+  showOnline: true
 };
 
 let current: Settings = (() => {

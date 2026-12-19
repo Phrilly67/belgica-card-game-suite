@@ -71,6 +71,22 @@
       "id": "evergreen-snowflake",
       "name": "Evergreen Snowflake",
       "file": "evergreen-snowflake.webp"
+    },
+    {
+      "id": "belgica-ornate",
+      "name": "Belgica Ornate",
+      "file": "belgica-ornate.webp"
+    },
+    {
+      "id": "xmas-ornate",
+      "name": "Ornate Christmas",
+      "file": "xmas-ornate.webp"
+    },
+    {
+      "id": "sparkling-gold",
+      "name": "Sparkling Gold",
+      "file": "sparkling-gold.webp",
+      "fx": "sparkle"
     }
   ],
   "defaultBack": "ruby-snowflake",
