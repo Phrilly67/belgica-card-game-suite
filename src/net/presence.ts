@@ -23,6 +23,7 @@ class Presence {
   private client: PClient | null = null;
   private ch: PCh | null = null;
   private name = 'Guest';
+  private code = '';
   private room: string | undefined;
   private visible = true;
   private ready = false;
@@ -47,10 +48,12 @@ class Presence {
   }
 
   /** Join the lobby (idempotent). Call again whenever the name or visibility changes. */
-  async configure(name: string, visible: boolean): Promise<void> {
+  async configure(name: string, visible: boolean, familyCode = ''): Promise<void> {
     this.name = name.trim().slice(0, 20) || 'Guest';
     this.visible = visible;
-    if (!this.available()) return;
+    const code = familyCode.trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+    if (code !== this.code) { this.stop(); this.code = code; } // a different family circle: leave the old one
+    if (!this.available() || !this.code) return; // no family code: nobody is listed, nobody sees you
     if (!this.client && !this.starting) await this.start();
     this.push();
   }
@@ -66,7 +69,7 @@ class Presence {
       const { RealtimeClient } = await import('@supabase/realtime-js');
       const wss = cfg.url.replace(/^http/, 'ws') + '/realtime/v1';
       this.client = new RealtimeClient(wss, { params: { apikey: cfg.key, eventsPerSecond: 5 } }) as unknown as PClient;
-      this.ch = this.client.channel('belgica-cards:lobby', { config: { presence: { key: this.id }, broadcast: { self: false } } });
+      this.ch = this.client.channel(`belgica-cards:lobby:${this.code}`, { config: { presence: { key: this.id }, broadcast: { self: false } } });
       this.ch.on('presence', { event: 'sync' }, () => this.sync()).on('broadcast', { event: 'invite' }, (p) => {
         const i = p.payload as Invite;
         if (i && i.to === this.id && /^[A-Z0-9]{4}$/.test(i.room)) this.inviteFns.forEach((f) => f(i));
@@ -86,7 +89,7 @@ class Presence {
 
   private sync(): void {
     const st = this.ch?.presenceState() ?? {};
-    this.list = Object.entries(st).map(([id, metas]) => ({ id, name: metas[metas.length - 1]?.name ?? 'Guest', room: metas[metas.length - 1]?.room, me: id === this.id }))
+    this.list = Object.entries(st).filter(([id, metas]) => id === this.id || (metas[metas.length - 1]?.name ?? 'Guest') !== 'Guest').map(([id, metas]) => ({ id, name: metas[metas.length - 1]?.name ?? 'Guest', room: metas[metas.length - 1]?.room, me: id === this.id }))
       .sort((a, b) => Number(b.me) - Number(a.me) || a.name.localeCompare(b.name));
     this.subs.forEach((f) => f(this.list));
   }

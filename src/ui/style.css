@@ -369,3 +369,10 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .overlay > .panel { margin: auto; max-height: none; }
 .overlay.lobby.guest { overflow: visible; place-items: end center; align-content: end; }
 .overlay.lobby.guest > .panel { margin: 0; }
+
+/* friends online on the home screen: compact, scrolls if the family is big */
+.homefriends { width: min(520px, 92%); margin: 12px auto 0; max-height: 28vh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: 16px; }
+.homefriends .friends { margin: 0; width: 100%; padding: 8px 12px; }
+.homefriends .friends .seatrow { padding: 5px 8px; }
+.home .center { overflow-y: auto; }
+.homefriends { margin-top: 8px; max-height: 24vh; }
