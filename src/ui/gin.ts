@@ -11,7 +11,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -50,7 +50,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav)),
+      h('div', { class: 'grow' }, gameTitle('Gin Rummy'), h('div', { class: 'stats' }, info)), rulesButton('rummy'), exitButton(nav)),
     oppEl, banner, board,
     h('div', { class: 'toolbar' }, discardBtn, knockBtn, bigBtn));
 
@@ -217,13 +217,14 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
         r.winner !== null ? h('p', { class: 'muted' }, `${won ? 'You score' : persona.name + ' scores'} ${r.points}${r.kind === 'undercut' ? ' (includes the 25 undercut bonus)' : r.kind === 'gin' ? ' (includes the 25 gin bonus)' : r.kind === 'bigGin' ? ' (includes the 31 big-gin bonus)' : ''}.`) : null,
         h('table', {}, h('tr', {}, h('td', {}, 'Player'), h('td', {}, 'Total')),
           h('tr', {}, h('td', {}, 'You'), h('td', {}, String(v.scores[ME]))), h('tr', {}, h('td', {}, persona.name), h('td', {}, String(v.scores[OPP])))),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
+        h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
           h('button', { class: 'btn primary', onclick: () => {
             ov.remove();
             state = v.matchWinner !== null ? newHand(randomSeed(), 1, OPP, [0, 0], state.target) : nextHand(state);
             persist(); render();
-          } }, v.matchWinner !== null ? 'New match' : 'Next hand'))));
+          } }, v.matchWinner !== null ? 'Yes, new match' : 'Yes, next hand'))));
     root.append(ov);
   }
 

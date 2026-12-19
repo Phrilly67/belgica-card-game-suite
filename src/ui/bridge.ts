@@ -10,7 +10,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { PILE_SCALE, renderPiles } from './piles';
 import { settings } from './settings';
@@ -40,7 +40,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play card');
   const toolbar = h('div', { class: 'toolbar' }, playBtn);
   const bidPanel = h('div', { class: 'bidpanel' });
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav)),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Contract Bridge'), h('div', { class: 'stats' }, info)), rulesButton('bridge'), exitButton(nav)),
     oppEl, banner, board, bidPanel, toolbar);
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
@@ -209,8 +209,9 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
       h('h2', {}, r.passedOut ? 'Passed out' : c!.declarer % 2 === 0 ? (made >= 0 ? 'Contract made!' : 'Contract failed') : (made >= 0 ? 'They made it' : 'You beat them!')),
       r.passedOut ? h('p', { class: 'muted' }, 'Four passes: nobody scores.') : h('p', { class: 'muted' }, `${contractText(c!)} · ${r.tricks} tricks (${made >= 0 ? (made ? `+${made}` : 'exactly') : made}) · ${ns >= 0 ? 'N-S score' : 'E-W score'} ${Math.abs(ns)}`),
       h('table', {}, h('tr', {}, h('td', {}, 'Side'), h('td', {}, 'Total')), h('tr', {}, h('td', {}, 'You & North'), h('td', {}, String(state.totals[0]))), h('tr', {}, h('td', {}, 'West & East'), h('td', {}, String(state.totals[1])))),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = nextBoard(state); persist(); render(); } }, 'Next board'))));
+      h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = nextBoard(state); persist(); render(); } }, 'Yes, next board'))));
     root.append(ov);
   }
 

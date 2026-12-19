@@ -6,7 +6,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, clamp, h } from './dom';
 import { Environment } from './env';
 import { Jester, QUIPS, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -36,8 +36,8 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, h('div', { class: 'stats' }, info1, info2)),
-      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'), exitButton(nav)),
+      h('div', { class: 'grow' }, gameTitle((kind === 'freecell' ? 'FreeCell' : 'Spider')), h('div', { class: 'stats' }, info1, info2)),
+      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'), rulesButton(kind), exitButton(nav)),
     board,
     h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, finishBtn));
 
@@ -322,9 +322,10 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
       const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
         h('div', { class: 'eyebrow' }, kind === 'freecell' ? 'FreeCell' : 'Spider'), h('h2', {}, 'Magnifique!'),
         h('p', { class: 'muted' }, kind === 'freecell' ? `Solved in ${fc.moves} moves.` : `Cleared with a score of ${sp.score}.`),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-          h('button', { class: 'btn primary', onclick: () => { ov.remove(); fresh(); } }, 'Play again'))));
+        h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+          h('button', { class: 'btn primary', onclick: () => { ov.remove(); fresh(); } }, 'Yes, play again'))));
       root.append(ov);
     }, settings().reduceMotion ? 200 : 1400);
   }
