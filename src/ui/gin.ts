@@ -153,7 +153,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
         s: FAN, rot: t * 26, cardId: '', from: !layer.has(id) && !fresh ? { x: pile.stock.x, y: pile.stock.y, up: false } : undefined });
     }
     for (let i = 0; i < Math.min(3, v.stockCount); i++) put(`stock-${i}`, pile.stock.x - i * 1.5, pile.stock.y - i * 1.5, 1 + i, false, { cardId: '' });
-    v.discard.slice(-4).forEach((c, i, a) => put(c.id, pile.discard.x + (i - a.length + 1) * 0.6, pile.discard.y, 1 + i, true));
+    v.discard.slice(-4).forEach((c, i, a) => put(c.id, pile.discard.x + (i - a.length + 1) * 0.6, pile.discard.y, 1 + i, true, { from: !layer.has(c.id) && !fresh && !handOrder.includes(c.id) ? { x: Math.round(W / 2 - cw / 2), y: fanTop, up: false } : undefined }));
 
     let gi = 0;
     const dealt = !layer.has(handOrder[0] ?? '');

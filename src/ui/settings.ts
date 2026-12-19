@@ -20,8 +20,8 @@ const OLD_KEYS = ['bc.settings.v4', 'bc.settings.v3', 'bc.settings.v2', 'bc.sett
 const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
-  deck: 'jumbo-4c',
-  back: 'ruby-snowflake',
+  deck: 'christmas-v1',
+  back: 'midnight-star',
   env: 'bruges-christmas',
   reduceMotion: prefersReduced,
   lowPower: false,
