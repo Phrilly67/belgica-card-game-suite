@@ -1,12 +1,14 @@
 // Gin Rummy rules engine (2 players). Pure, deterministic, JSON state, same host-authoritative shape as Rummy.
-// Rules implemented (standard Gin Rummy): 10 cards each; draw one, then discard one; ace is LOW only;
+// Rules implemented (7-card family Gin Rummy): 7 cards each; draw one, then discard one; ace is LOW only;
 // sets of 3–4 same rank, runs of 3+ in one suit; deadwood = unmatched cards (A=1, J/Q/K=10);
-// knock with ≤10 deadwood; gin = 0 deadwood (+25); big gin = all 11 cards matched (+31, no discard);
-// the defender lays off onto a knocker's melds (never against gin); undercut (defender ≤ knocker) = +25 to the defender;
+// knock with ≤10 deadwood; gin = 0 deadwood (+25); big gin = all 8 cards matched (+31, no discard);
+// NO lay-offs: you go out in one go and the defender cannot add to your melds; undercut (defender ≤ knocker) = +25 to the defender;
 // stock down to 2 cards ends the hand with no score. You may not discard the card you just took from the discard pile.
 import { Card, cardPoints, mulberry32, shuffle, standardDeck } from '../../core/cards';
 
 export const KNOCK_MAX = 10;
+/** cards dealt to each player (this table plays the 7-card family version) */
+export const HAND_SIZE = 7;
 export const GIN_BONUS = 25;
 export const BIG_GIN_BONUS = 31;
 export const UNDERCUT_BONUS = 25;
@@ -98,7 +100,7 @@ export type GResult = { ok: true; state: GinState } | { ok: false; error: string
 export function newHand(seed: number, round = 1, dealer = 1, scores = [0, 0], target = 100): GinState {
   const deck = shuffle(standardDeck(), mulberry32(seed));
   const hands: Card[][] = [[], []];
-  for (let i = 0; i < 10; i++) for (let p = 0; p < 2; p++) hands[p].push(deck.pop()!);
+  for (let i = 0; i < HAND_SIZE; i++) for (let p = 0; p < 2; p++) hands[p].push(deck.pop()!);
   return {
     version: 0, seed, round, hands, discard: [deck.pop()!], stock: deck,
     turn: (dealer + 1) % 2, dealer, phase: 'draw', drawnFromDiscard: null,
@@ -136,22 +138,8 @@ function showdown(s: GinState, knocker: number, kind: 'knock' | 'gin' | 'bigGin'
   melds[knocker] = k.melds.map((m) => m.slice());
   dead[knocker] = k.deadwood;
   melds[defender] = d.melds.map((m) => m.slice());
-  let defDead = d.deadwood.slice();
-  const laid: Card[] = [];
-  if (kind === 'knock') {
-    // the defender dumps deadwood onto the knocker's melds, highest first, as far as it fits
-    let moved = true;
-    while (moved) {
-      moved = false;
-      for (const c of defDead.slice().sort((a, b) => cardPoints(b) - cardPoints(a))) {
-        const m = melds[knocker].find((mm) => extendsMeld(mm, c));
-        if (m) {
-          m.push(c); m.sort((a, b) => a.rank - b.rank);
-          defDead = defDead.filter((x) => x.id !== c.id); laid.push(c); moved = true; break;
-        }
-      }
-    }
-  }
+  const defDead = d.deadwood.slice();
+  const laid: Card[] = []; // no lay-offs in this version: the hand ends the moment someone goes out
   dead[defender] = defDead;
   const kp = k.points, dp = defDead.reduce((a, c) => a + cardPoints(c), 0);
   let res: GinResult;
@@ -206,7 +194,7 @@ export function applyAction(state: GinState, seat: number, a: GinAction, expecte
       break;
     }
     case 'bigGin': {
-      if (s.phase !== 'play' || hand.length !== 11) return { ok: false, error: 'Big gin needs all 11 cards matched' };
+      if (s.phase !== 'play' || hand.length !== HAND_SIZE + 1) return { ok: false, error: `Big gin needs all ${HAND_SIZE + 1} cards matched` };
       if (deadwoodOf(hand) !== 0) return { ok: false, error: 'Not every card is in a meld' };
       showdown(s, seat, 'bigGin');
       break;
@@ -247,7 +235,7 @@ export function chooseAction(v: GinView, level: GinLevel = 'normal'): GinAction 
     const need = level === 'easy' ? 4 : level === 'normal' ? 2 : 1;
     return gain >= need ? { t: 'drawDiscard' } : { t: 'drawStock' };
   }
-  if (v.hand.length === 11 && deadwoodOf(v.hand) === 0) return { t: 'bigGin' };
+  if (v.hand.length === HAND_SIZE + 1 && deadwoodOf(v.hand) === 0) return { t: 'bigGin' };
   let bestId = '', bestDw = Infinity, bestPts = -1;
   for (const c of v.hand) {
     if (c.id === v.drawnFromDiscard) continue;

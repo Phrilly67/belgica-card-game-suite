@@ -3,7 +3,7 @@
 import { Card, RANK_LABEL, SUIT_SYMBOL, isRed } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import {
-  GinAction, GinState, GinView, KNOCK_MAX, analyze, applyAction, chooseAction, deadwoodOf, newHand, nextHand, viewFor
+  GinAction, GinState, GinView, HAND_SIZE, KNOCK_MAX, analyze, applyAction, chooseAction, deadwoodOf, newHand, nextHand, viewFor
 } from '../games/gin/engine';
 import { randomSeed } from '../core/cards';
 import { preloadCrowd, sfx } from './audio';
@@ -185,7 +185,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const canKnock = myTurn && v.phase === 'play' && dwAfter !== null && dwAfter <= KNOCK_MAX && selected.id !== v.drawnFromDiscard;
     knockBtn.toggleAttribute('disabled', !canKnock);
     knockBtn.textContent = dwAfter === 0 ? 'Gin!' : 'Knock';
-    bigBtn.style.visibility = myTurn && v.phase === 'play' && v.hand.length === 11 && dwNow === 0 ? '' : 'hidden';
+    bigBtn.style.visibility = myTurn && v.phase === 'play' && v.hand.length === HAND_SIZE + 1 && dwNow === 0 ? '' : 'hidden';
 
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 700); }
     scheduleAi();
@@ -208,7 +208,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
       h('b', {}, seat === ME ? 'You' : persona.name),
       h('div', { class: 'ginrow' }, ...r.melds[seat].map((g) => h('span', { class: 'gingroup' }, ...g.map(mini))),
         r.deadwood[seat].length ? h('span', { class: 'gingroup dead' }, ...r.deadwood[seat].map(mini)) : null),
-      h('small', { class: 'muted' }, `deadwood ${r.deadwood[seat].reduce((a, c) => a + Math.min(c.rank, 10), 0)}${seat !== r.knocker && r.laidOff.length ? ` · laid off ${r.laidOff.length}` : ''}`));
+      h('small', { class: 'muted' }, `deadwood ${r.deadwood[seat].reduce((a, c) => a + Math.min(c.rank, 10), 0)}`));
     const ov = h('div', { class: 'overlay' },
       h('div', { class: 'panel' },
         h('div', { class: 'eyebrow' }, `Hand ${v.round}`),

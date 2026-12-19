@@ -385,3 +385,9 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .panel .ask { margin: 10px 0 2px; font-weight: 700; text-align: center; }
 
 .gametitle { font: 700 15px/1.1 var(--serif); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* settings rows: the label takes what it needs, a wide control drops below instead of running off the panel */
+.field { flex-wrap: wrap; }
+.field > div:first-child { flex: 1 1 150px; min-width: 0; }
+.field .seg { max-width: 100%; margin-left: auto; }
+.field .seg button { flex: 1 1 auto; white-space: nowrap; padding-left: 12px; padding-right: 12px; }

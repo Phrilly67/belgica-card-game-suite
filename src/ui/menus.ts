@@ -132,7 +132,7 @@ export function mountGames(nav: Nav): Screen {
       friends ? friends.el : null,
       h('div', { class: 'grid' },
         live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike'), 'klondike'),
-        live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup'), 'rummy'),
+        live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or 7-card Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup'), 'rummy'),
         hasSavedGin() ? live('Resume Gin Rummy', 'Pick up your unfinished hand.', 'Continue', () => nav.go('gin', { resume: true }), 'rummy') : null,
         hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true }), 'rummy') : null,
         live('Hearts', hasSavedHearts() ? 'Your game is waiting.' : 'Dodge the hearts and the Queen of spades. You and three computer players.', hasSavedHearts() ? 'Continue' : 'Play', () => nav.go('hearts', { resume: hasSavedHearts() }), 'hearts'),
@@ -161,7 +161,7 @@ export function mountRummySetup(nav: Nav): Screen {
   const seg = (vals: number[], cur: number, set: (n: number) => void, fmt = (n: number) => String(n)) =>
     h('div', { class: 'seg' }, ...vals.map((v) => h('button', { class: v === cur ? 'on' : '', onclick: () => { set(v); draw(); } }, fmt(v))));
   const draw = (): void => {
-    const variantRow = h('div', { class: 'field' }, h('div', {}, 'Game', h('small', {}, variant === 'gin' ? 'Two players. Knock when your leftover cards add up to 10 or less.' : 'Melds, runs and lay-offs for 2–4 players.')),
+    const variantRow = h('div', { class: 'field' }, h('div', {}, 'Game', h('small', {}, variant === 'gin' ? 'Two players, 7 cards each. Knock when your leftover cards add up to 10 or less. No laying off.' : 'Melds, runs and lay-offs for 2–4 players.')),
       h('div', { class: 'seg' }, ...(['rummy', 'gin'] as const).map((k) => h('button', { class: k === variant ? 'on' : '', onclick: () => { variant = k; draw(); } }, k === 'rummy' ? 'Rummy' : 'Gin Rummy'))));
     if (variant === 'gin') {
       body.replaceChildren(variantRow,
