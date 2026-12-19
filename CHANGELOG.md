@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.5
+- Fix: the family lobby ("Who is playing?") and other tall panels now scroll when they are taller than the screen.
+
 ## 0.9.4
 - Family table: the host now chooses "Computer players" (fill empty seats) or "Only us" (just the people who joined). Rummy needs at least 2 people for "Only us"; Hearts needs all 4 seats.
 

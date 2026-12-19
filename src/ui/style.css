@@ -363,3 +363,9 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .banner, .banner.me { box-sizing: border-box; height: 30px; line-height: 22px; min-height: 30px; padding-top: 4px; padding-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .banner.me { width: calc(100% - 24px); max-width: none; margin: 0 12px; }
 .toolbar { min-height: 66px; }
+
+/* tall panels (family lobby, rules) scroll instead of being cut off */
+.overlay { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; place-items: start center; align-content: start; }
+.overlay > .panel { margin: auto; max-height: none; }
+.overlay.lobby.guest { overflow: visible; place-items: end center; align-content: end; }
+.overlay.lobby.guest > .panel { margin: 0; }
