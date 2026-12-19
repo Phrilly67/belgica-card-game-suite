@@ -5,6 +5,10 @@ import { Screen, h } from './dom';
 import { Environment, listEnvironments } from './env';
 import { Nav } from './nav';
 import { hasSavedGin } from './gin';
+import { hasSavedSol } from './solitaire';
+import { hasSavedHearts } from './hearts';
+import { hasSavedBridge } from './bridge';
+import { hasSavedRush } from './rush';
 import { hasSavedRummy } from './rummy';
 import { Settings, onSettings, settings, update } from './settings';
 import { getStats } from './stats';
@@ -38,7 +42,7 @@ export function mountHome(nav: Nav): Screen {
       h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
       h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
       h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
-    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike & Rummy · more games coming')));
+    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush')));
   return { el: root, destroy: () => env.destroy() };
 }
 
@@ -47,8 +51,6 @@ export function mountGames(nav: Nav): Screen {
   const saved = (k: string): boolean => { try { return !!localStorage.getItem(k); } catch { return false; } };
   const live = (title: string, blurb: string, tag: string, go: () => void) =>
     h('button', { class: 'tile', onclick: go }, h('span', { class: 'badge live' }, tag), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
-  const soon = (title: string, blurb: string) =>
-    h('div', { class: 'tile off' }, h('span', { class: 'badge' }, 'Soon'), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
   const klSaved = saved('bc.klondike.v1');
   root.append(
     header(nav, 'Choose a game', 'home'),
@@ -58,8 +60,11 @@ export function mountGames(nav: Nav): Screen {
         live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup')),
         hasSavedGin() ? live('Resume Gin Rummy', 'Pick up your unfinished hand.', 'Continue', () => nav.go('gin', { resume: true })) : null,
         hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true })) : null,
-        soon('Hearts', '4 players'), soon('Spider', 'Single player'),
-        soon('FreeCell', 'Single player'), soon('Contract Bridge', '4 players'), soon('Colour-match', 'Original shedding game')),
+        live('Hearts', hasSavedHearts() ? 'Your game is waiting.' : 'Dodge the hearts and the Queen of spades. You and three computer players.', hasSavedHearts() ? 'Continue' : 'Play', () => nav.go('hearts', { resume: hasSavedHearts() })),
+        live('Spider', hasSavedSol('spider') ? 'Your game is waiting.' : 'Build eight runs from King to Ace. One, two or four suits.', hasSavedSol('spider') ? 'Continue' : 'Play', () => nav.go('spider', { resume: hasSavedSol('spider') })),
+        live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') })),
+        live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() })),
+        live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }))),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
@@ -184,6 +189,12 @@ export function mountStats(nav: Nav): Screen {
     row('Games started', String(s.klondike.played)), row('Games won', String(s.klondike.won)), row('Best score', String(s.klondike.bestScore || '–')), row('Fastest win', t(s.klondike.bestTime)),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Rummy'),
     row('Rounds played', String(s.rummy.rounds)), row('Rounds won', String(s.rummy.roundsWon)), row('Matches won', String(s.rummy.matchesWon)),
+    ...(s.gin ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Gin Rummy'), row('Hands won', `${s.gin.handsWon} of ${s.gin.hands}`), row('Matches won', String(s.gin.matchesWon))] : []),
+    ...(s.hearts ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Hearts'), row('Rounds played', String(s.hearts.rounds)), row('Matches won', String(s.hearts.matchesWon))] : []),
+    ...(s.freecell ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'FreeCell'), row('Games won', `${s.freecell.won} of ${s.freecell.played}`)] : []),
+    ...(s.spider ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Spider'), row('Games won', `${s.spider.won} of ${s.spider.played}`)] : []),
+    ...(s.bridge ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Contract Bridge'), row('Boards played', String(s.bridge.boards)), row('Contracts made', String(s.bridge.made))] : []),
+    ...(s.rush ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Colour Rush'), row('Rounds won', `${s.rush.roundsWon} of ${s.rush.rounds}`), row('Matches won', String(s.rush.matchesWon))] : []),
     h('p', { class: 'note', style: 'margin-top:18px' }, 'Stored on this device only. Family leaderboards need accounts (planned).')));
   return { el: root, destroy: () => env.destroy() };
 }

@@ -2,6 +2,11 @@ export interface Stats {
   klondike: { played: number; won: number; bestScore: number; bestTime: number };
   rummy: { rounds: number; roundsWon: number; matchesWon: number };
   gin?: { hands: number; handsWon: number; matchesWon: number };
+  freecell?: { played: number; won: number };
+  spider?: { played: number; won: number };
+  hearts?: { rounds: number; matchesWon: number };
+  bridge?: { boards: number; made: number };
+  rush?: { rounds: number; roundsWon: number; matchesWon: number };
 }
 const KEY = 'bc.stats.v1';
 const blank = (): Stats => ({

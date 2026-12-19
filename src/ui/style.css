@@ -242,3 +242,43 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .gingroup.dead { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); }
 .mini { font: 800 17px var(--sans); color: #f7f0dd; min-width: 30px; text-align: center; letter-spacing: -.02em; }
 .mini.red { color: #ff8f8f; }
+
+/* ----- new games ----- */
+.card.dim .face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(8, 12, 28, .5); pointer-events: none; }
+.card.hint .face { animation: hintglow .5s ease-in-out infinite alternate; }
+.cardslot { position: absolute; }
+.trickname { position: absolute; font: 700 11px var(--sans); color: var(--gold); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.bidgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; width: 100%; max-width: 420px; margin: 0 auto; }
+.bidgrid button { padding: 4px 0; border-radius: 9px; border: 1.5px solid rgba(214, 178, 96, .5); background: rgba(14, 20, 40, .85); color: var(--ivory); font: 700 14px var(--sans); }
+.bidgrid button.red { color: #ff8d8d; } .bidgrid button:disabled { opacity: .28; }
+.bidgrid button.cur { background: var(--gold-grad); color: #2a1d05; }
+.auction { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px 6px; width: 100%; max-width: 360px; max-height: 76px; overflow-y: auto; margin: 2px auto; font: 600 12px var(--sans); text-align: center; color: var(--ivory); }
+.auction b { color: var(--gold); font-size: 11px; letter-spacing: .08em; } .auction .red { color: #ff8d8d; }
+.bidpanel { padding: 2px 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.colourpick { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+.colourpick button { width: 62px; height: 62px; border-radius: 50%; border: 3px solid #fff8; font: 700 28px var(--sans); color: #fff; }
+.rushtop { position: absolute; left: 50%; transform: translateX(-50%); font: 700 11px var(--sans); color: var(--gold); letter-spacing: .08em; pointer-events: none; }
+.colourdot { display: inline-block; width: 15px; height: 15px; border-radius: 50%; vertical-align: -2px; margin: 0 4px; border: 2px solid #fff9; }
+
+/* ----- Christmas gold navigation: bigger, clearer, festive ----- */
+.btn {
+  min-height: 52px; padding: 13px 22px; font: 700 16px/1 var(--sans); letter-spacing: .04em; color: #f6e2a2;
+  border: 2px solid #e2bf6a; text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  background: linear-gradient(180deg, #4a1220 0%, #2a0a14 55%, #1a0710 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 233, 160, .45), inset 0 0 0 2px rgba(20, 8, 12, .7), inset 0 0 0 3px rgba(226, 191, 106, .35), 0 3px 12px rgba(0, 0, 0, .5);
+}
+.btn.primary {
+  color: #2a1604; text-shadow: 0 1px 0 rgba(255, 244, 200, .6); border-color: #fff0b8;
+  background: linear-gradient(180deg, #fbe9a6 0%, #e6bd5a 48%, #b98a2c 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -2px 0 rgba(120, 80, 10, .5), 0 3px 14px rgba(230, 190, 90, .4), 0 3px 10px rgba(0, 0, 0, .5);
+}
+.btn.ghost { background: rgba(10, 16, 32, .6); }
+.btn.icon { width: 52px; min-width: 52px; font-size: 24px; }
+.btn.big { min-height: 62px; font-size: 20px; }
+.toolbar { gap: 10px; }
+.toolbar .btn { flex: 1 1 0; max-width: 170px; padding-left: 10px; padding-right: 10px; }
+.seg button { min-height: 44px; font-weight: 700; }
+.tile { border: 2px solid rgba(226, 191, 106, .7); box-shadow: inset 0 0 0 2px rgba(10, 16, 32, .8), inset 0 0 0 3px rgba(226, 191, 106, .25), 0 3px 12px rgba(0, 0, 0, .4); }
+.tile h3 { font-size: 21px; }
+.topbar .btn { min-height: 48px; }
+.tile h3 { padding-right: 58px; }

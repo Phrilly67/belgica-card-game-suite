@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — Five new games, Christmas Jumbo deck, gold navigation
+- **New games**: Hearts (pass 3, shoot the moon, play to 100), Spider (1/2/4 suits, hints, undo), FreeCell (auto-to-foundation, undo, hints),
+  Contract Bridge (you + computer North vs West/East; bidding box, scoring with vulnerability; you play both hands when N-S declare) and
+  **Colour Rush**, our original colour-matching shedding game (A wild, 7 draw-2 stackable, J skip, Q reverse, Joker Colour Storm, call Bel! on your second-to-last card).
+  Rules for Hearts/Spider/FreeCell/Bridge are the standard ones; Colour Rush rules are a first draft awaiting Philip/Ada approval. All single-device vs computer for now.
+- **Belgica Christmas Jumbo** deck: huge numerals, wreath aces, Santa-hat jacks, holly and gold. Original **gold deck** restored and is the default for new installs.
+- Computer-played cards now glide in from the opponent's side (Gin, Colour Rush, Hearts, Bridge).
+- Bigger, gold-and-crimson navigation buttons.
+
 ## 0.6.0 — Phone-to-phone Rummy, Gin Rummy, Mahjong scenes
 - **Play Rummy on four iPhones**: host opens a table, shares a code/invite link, up to 3 friends join from their own
   phones (Supabase Realtime Broadcast on the existing `mahjong-belgica` project, end-to-end sealed per seat).
