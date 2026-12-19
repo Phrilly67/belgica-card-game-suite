@@ -95,7 +95,7 @@ export class HeartsHost {
     const i = this.seats.findIndex((s) => s.clientId === m.from && s.token === d.token);
     if (i < 0) return;
     if (m.kind === 'hjoin') this.sendView(i);
-    else if (m.kind === 'hact') { const err = this.act(i, String(d.token), d.action as HAction); if (err) this.send(m.from, 'hrejected', { reason: err }); }
+    else if (m.kind === 'hact') { const err = this.act(i, String(d.token), d.action as HAction); if (err && !d.retry) this.send(m.from, 'hrejected', { reason: err }); }
     else if (m.kind === 'hnext' && i === 0) this.nextRound();
   }
   private sendView(i: number): void {
@@ -136,25 +136,36 @@ export class HeartsClient {
     this.seat = link.seat; this.look = link.look;
     this.off = link.ch.subscribe((m) => this.handle(m));
     this.post('hjoin', {});
-    const retry = window.setInterval(() => { if (this.view) window.clearInterval(retry); else this.post('hjoin', {}); }, 2500);
-    this.retry = retry;
+    // phones lose messages and sleep: ask again until a view arrives, whenever things go quiet, and when the app wakes
+    this.retry = window.setInterval(() => this.tick(), 1500);
+    document.addEventListener('visibilitychange', this.onWake); window.addEventListener('online', this.onWake);
   }
   private retry = 0;
+  private lastRx = Date.now();
+  private pending: { action: HAction; at: number; tries: number; sig: string } | null = null;
+  private onWake = (): void => { if (document.visibilityState !== 'hidden') this.post('hjoin', {}); };
+  private sig(): string { const v = this.view; return v ? `${v.round}:${v.phase}:${v.tricksDone}:${v.trick.length}:${v.hand.length}:${v.turn}:${v.passed}` : ''; }
+  private tick(): void {
+    const p = this.pending;
+    if (p && this.sig() === p.sig && Date.now() - p.at > 1800 && p.tries < 40) { p.tries++; p.at = Date.now(); this.post('hact', { action: p.action, retry: true }); }
+    if (!this.view || Date.now() - this.lastRx > 3500) this.post('hjoin', {});
+  }
   onChange(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private post(kind: string, data: Record<string, unknown>): void {
     this.link.ch.post({ room: this.link.room, from: this.link.clientId, to: this.link.hostId ?? '*', kind, data: { token: this.link.token, ...data } });
   }
-  act(action: HAction): void { this.lastError = ''; this.post('hact', { action }); }
+  act(action: HAction): void { this.lastError = ''; this.pending = { action, at: Date.now(), tries: 0, sig: this.sig() }; this.post('hact', { action }); }
   next(): void { this.post('hnext', {}); }
   resync(): void { this.post('hjoin', {}); }
-  close(): void { window.clearInterval(this.retry); this.off(); this.link.ch.close(); this.listeners.clear(); }
+  close(): void { window.clearInterval(this.retry); document.removeEventListener('visibilitychange', this.onWake); window.removeEventListener('online', this.onWake); this.off(); this.link.ch.close(); this.listeners.clear(); }
   private handle(m: Msg): void {
     if (m.room !== this.link.room || (m.to !== this.link.clientId && m.to !== '*')) return;
     const d = m.data as Record<string, any>;
+    this.lastRx = Date.now();
     if (m.kind === 'hview') {
-      this.view = d.view as HView; this.names = d.names as string[]; this.seat = d.seat as number; this.lastError = '';
+      this.view = d.view as HView; this.names = d.names as string[]; this.seat = d.seat as number; this.lastError = ''; if (this.pending && this.sig() !== this.pending.sig) this.pending = null;
       if (d.look) this.look = d.look as Look;
-    } else if (m.kind === 'hrejected') this.lastError = String(d.reason);
+    } else if (m.kind === 'hrejected') { this.lastError = String(d.reason); this.pending = null; }
     else return;
     this.listeners.forEach((f) => f());
   }

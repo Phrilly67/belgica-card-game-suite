@@ -24,12 +24,15 @@ export class SecureChannel implements Channel {
   private inQ: Promise<void> = Promise.resolve();
   private waiting: Msg[] = []; // client -> host messages waiting for the host's key
   private off: () => void;
+  private beat: ReturnType<typeof setInterval>;
 
   constructor(private inner: Channel, private isHost: boolean) {
     this.pair = subtle().generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey']);
     this.pubRaw = this.pair.then((p) => subtle().exportKey('raw', p.publicKey)).then((r) => b64(new Uint8Array(r)));
     this.off = inner.subscribe((w) => { this.inQ = this.inQ.then(() => this.receive(w as Wire)).catch(() => undefined); });
     void this.announce();
+    // a dropped key message would otherwise leave this phone unable to talk to the table: repeat it (tiny, public)
+    this.beat = setInterval(() => void this.announce(), 4000);
   }
 
   private async announce(): Promise<void> {
@@ -52,6 +55,7 @@ export class SecureChannel implements Channel {
     if (w.kind === '_key') {
       const d = w.data as { pub: string; host: boolean };
       const isNew = !this.peers.has(w.sid);
+      if (!isNew) return; // a repeat of a key we already hold
       const pub = await subtle().importKey('raw', unb64(d.pub), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
       this.peers.set(w.sid, { pub, host: !!d.host });
       if (isNew) {
@@ -79,8 +83,9 @@ export class SecureChannel implements Channel {
   }
 
   private hostSid(): string | null {
-    for (const [sid, p] of this.peers) if (p.host) return sid;
-    return null;
+    let last: string | null = null; // the newest host wins: a host that reloaded has a new key
+    for (const [sid, p] of this.peers) if (p.host) last = sid;
+    return last;
   }
 
   private flushWaiting(): void {
@@ -116,6 +121,7 @@ export class SecureChannel implements Channel {
   }
 
   close(): void {
+    clearInterval(this.beat);
     this.off();
     this.fns.clear();
     this.inner.close();

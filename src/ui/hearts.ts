@@ -252,6 +252,6 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
   const ro = new ResizeObserver(() => { if (!board.clientWidth) return; layout(); render(); });
   requestAnimationFrame(() => { layout(); ro.observe(board); prev = view(); render(); });
   void randomSeed; void (null as unknown as HAction);
-  (window as unknown as { __bcDebug: unknown }).__bcDebug = { hearts: () => host?.state, heartsPlay: (id: string) => ctl.play(id), heartsView: () => view(), heartsPass: (ids: string[]) => ctl.pass(ids) };
+  (window as unknown as { __bcDebug: unknown }).__bcDebug = { hearts: () => host?.state, heartsPlay: (id: string) => ctl.play(id), heartsView: () => view(), heartsPass: (ids: string[]) => ctl.pass(ids), heartsLegal: () => { const v = view(); return v && v.phase === 'play' && v.turn === me() ? legalPlays(v).map((c) => c.id) : []; } };
   return { el: root, destroy() { window.clearTimeout(showTimer); window.clearTimeout(endTimer); ro.disconnect(); offCtl(); offSettings(); ctl.destroy(); jester.destroy(); env.destroy(); } };
 }
