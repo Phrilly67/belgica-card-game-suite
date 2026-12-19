@@ -22,13 +22,12 @@ export interface Settings {
 
 const KEY = 'bc.settings.v5';
 const OLD_KEYS = ['bc.settings.v4', 'bc.settings.v3', 'bc.settings.v2', 'bc.settings.v1']; // v1 stored the placeholder deck as default: carry everything else over
-const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
   deck: DEFAULT_DECK.deck,
   back: DEFAULT_DECK.back,
   env: 'bruges-christmas',
-  reduceMotion: prefersReduced,
+  reduceMotion: false,
   lowPower: false,
   jester: true,
   vSfx: 0.7,
@@ -61,6 +60,13 @@ try {
   if (!localStorage.getItem('bc.backMig1')) {
     localStorage.setItem('bc.backMig1', '1');
     if (current.back === 'ruby-snowflake' || current.back === 'midnight-star') current = { ...current, back: DEFAULT_DECK.back };
+  }
+} catch { /* ignore */ }
+// one-time: Reduce motion is off for everyone (it can still be switched on in Settings)
+try {
+  if (!localStorage.getItem('bc.motionMig1')) {
+    localStorage.setItem('bc.motionMig1', '1');
+    if (current.reduceMotion) { current = { ...current, reduceMotion: false }; localStorage.setItem(KEY, JSON.stringify(current)); }
   }
 } catch { /* ignore */ }
 const subs = new Set<(s: Settings) => void>();

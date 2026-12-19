@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.6 — Reduce motion off for everyone
+- Reduce motion no longer follows the phone's accessibility setting: it is off for new installs, and switched off once for existing players. It can still be turned on in Settings.
+
 ## 0.8.5 — Default card back
 - **Belgica Ornate** (black-gold-red) is the default card back for new installs and for both offered decks. Players still on the old default back are moved to it once; anyone else keeps their choice.
 
