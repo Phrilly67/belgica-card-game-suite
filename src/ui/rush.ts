@@ -26,7 +26,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   const env = new Environment(root, true);
   const jester = new Jester(root);
   let state: RState | null = null;
-  if (params.resume) { try { state = JSON.parse(localStorage.getItem(SAVE) ?? 'null')?.state ?? null; } catch { state = null; } }
+  if (params.resume) { try { state = JSON.parse(localStorage.getItem(SAVE) ?? 'null')?.state ?? null; if (state) state.pending = 0; } catch { state = null; } }
   const persist = (): void => { try { if (!state || matchWinner(state) !== null) localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify({ state })); } catch { /* ignore */ } };
   const nm = (p: number): string => NAMES[p];
 
