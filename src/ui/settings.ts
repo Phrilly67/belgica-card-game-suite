@@ -1,3 +1,4 @@
+import { DEFAULT_DECK, HIDDEN_DECKS } from '../decks/registry';
 export type EnvId = string;
 export interface Settings {
   deck: string;
@@ -24,8 +25,8 @@ const OLD_KEYS = ['bc.settings.v4', 'bc.settings.v3', 'bc.settings.v2', 'bc.sett
 const prefersReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const defaults: Settings = {
-  deck: 'christmas-v1',
-  back: 'midnight-star',
+  deck: DEFAULT_DECK.deck,
+  back: DEFAULT_DECK.back,
   env: 'bruges-christmas',
   reduceMotion: prefersReduced,
   lowPower: false,
@@ -53,6 +54,8 @@ let current: Settings = (() => {
     return { ...defaults };
   }
 })();
+// a saved choice of a deck that is no longer offered moves to the default deck
+if (HIDDEN_DECKS.has(current.deck)) current = { ...current, deck: DEFAULT_DECK.deck, back: DEFAULT_DECK.back };
 const subs = new Set<(s: Settings) => void>();
 
 /** A table's look (deck, back, scene) pushed by an online host: applied on top of the guest's own settings, never saved. */
