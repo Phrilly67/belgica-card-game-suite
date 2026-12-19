@@ -1,7 +1,7 @@
 // "Friends online": one shared Supabase Realtime *Presence* channel for everyone currently inside the app.
 // No accounts and no database: you appear as the display name you chose, only while the app is open and
 // "Show me online" is on. A host with an open table also advertises its 4-letter code so others can tap Join.
-import { relayConfig } from './realtime';
+import { FAST_RECONNECT, relayConfig } from './realtime';
 import { newId } from './transport';
 
 export interface Friend { id: string; name: string; room?: string; me: boolean }
@@ -16,7 +16,7 @@ interface PCh {
   track(p: PresenceMeta): Promise<unknown>;
   untrack(): Promise<unknown>;
 }
-interface PClient { channel(t: string, o: unknown): PCh; removeChannel(c: PCh): Promise<unknown>; disconnect(): void }
+interface PClient { channel(t: string, o: unknown): PCh; removeChannel(c: PCh): Promise<unknown>; disconnect(): void; connect?(): void }
 
 class Presence {
   private id = newId(10);
@@ -31,12 +31,14 @@ class Presence {
   private list: Friend[] = [];
   private starting = false;
   private inviteFns = new Set<(i: Invite) => void>();
+  private seen = new Map<string, number>();
   /** called when someone invites *you* to their table */
   onInvite(fn: (i: Invite) => void): () => void { this.inviteFns.add(fn); return () => this.inviteFns.delete(fn); }
   /** invite one online friend (by presence id) to your open table */
   invite(toId: string, room: string, game = 'rummy'): void {
     if (!this.ch || !this.ready) return;
-    void this.ch.send({ type: 'broadcast', event: 'invite', payload: { to: toId, from: this.name, room, game } satisfies Invite }).catch(() => undefined);
+    const send = (): void => { void this.ch?.send({ type: 'broadcast', event: 'invite', payload: { to: toId, from: this.name, room, game } satisfies Invite }).catch(() => undefined); };
+    send(); setTimeout(send, 2500); // broadcasts can be lost: the second copy is ignored by the receiver if the first arrived
   }
 
   available = (): boolean => !!relayConfig();
@@ -55,7 +57,18 @@ class Presence {
     if (code !== this.code) { this.stop(); this.code = code; } // a different family circle: leave the old one
     if (!this.available() || !this.code) return; // no family code: nobody is listed, nobody sees you
     if (!this.client && !this.starting) await this.start();
+    this.hookWake();
     this.push();
+  }
+
+  /** iOS drops sockets in the background: when the app is visible again, announce ourselves again. */
+  private wakeHooked = false;
+  private hookWake(): void {
+    if (this.wakeHooked || typeof document === 'undefined') return;
+    this.wakeHooked = true;
+    const wake = (): void => { if (document.visibilityState !== 'hidden') { try { this.client?.connect?.(); } catch { /* ignore */ } this.push(); } };
+    document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
+    setInterval(wake, 30000); // and now and then, in case a reconnect lost the tracked state
   }
 
   /** Advertise (or stop advertising) an open table. */
@@ -68,11 +81,16 @@ class Presence {
     try {
       const { RealtimeClient } = await import('@supabase/realtime-js');
       const wss = cfg.url.replace(/^http/, 'ws') + '/realtime/v1';
-      this.client = new RealtimeClient(wss, { params: { apikey: cfg.key, eventsPerSecond: 5 } }) as unknown as PClient;
+      this.client = new RealtimeClient(wss, { params: { apikey: cfg.key, eventsPerSecond: 5 }, ...FAST_RECONNECT }) as unknown as PClient;
       this.ch = this.client.channel(`belgica-cards:lobby:${this.code}`, { config: { presence: { key: this.id }, broadcast: { self: false } } });
       this.ch.on('presence', { event: 'sync' }, () => this.sync()).on('broadcast', { event: 'invite' }, (p) => {
         const i = p.payload as Invite;
-        if (i && i.to === this.id && /^[A-Z0-9]{4}$/.test(i.room)) this.inviteFns.forEach((f) => f(i));
+        if (i && i.to === this.id && /^[A-Z0-9]{4}$/.test(i.room)) {
+          const key = `${i.from}:${i.room}`;
+          if (this.seen.get(key) && Date.now() - this.seen.get(key)! < 6000) return;
+          this.seen.set(key, Date.now());
+          this.inviteFns.forEach((f) => f(i));
+        }
       }).subscribe((s) => {
         this.ready = s === 'SUBSCRIBED';
         if (this.ready) this.push();

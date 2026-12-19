@@ -42,6 +42,7 @@ export class TableHost {
   private channels: { ch: Channel; off: () => void }[] = [];
   private listeners = new Set<() => void>();
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
+  private lobbyBeat: ReturnType<typeof setInterval> | null = null;
   aiDelay = 900;
   /** the host's chosen deck, card back and scene: guests display the table the way the host sees it */
   look: Look | null = null;
@@ -61,8 +62,12 @@ export class TableHost {
 
   addChannel(ch: Channel): void {
     this.channels.push({ ch, off: ch.subscribe((m) => this.handle(m)) });
+    // the seat list is public chatter and can be lost: repeat it while the table waits
+    this.lobbyBeat ??= setInterval(() => { if (!this.state) this.send('*', 'lobby', { seats: this.lobby(), started: false, look: this.look, game: this.game }); }, 4000);
   }
+  private stopBeat(): void { if (this.lobbyBeat) clearInterval(this.lobbyBeat); this.lobbyBeat = null; }
   close(): void {
+    this.stopBeat();
     if (this.aiTimer) clearTimeout(this.aiTimer);
     this.channels.forEach((c) => {
       c.off();
@@ -141,6 +146,7 @@ export class TableHost {
   handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } {
     this.send('*', 'lobby', { seats: this.lobby(), started: true, look: this.look, game: this.game });
     const out = { room: this.room, hostId: this.hostId, seats: this.seats.map((s) => ({ ...s })), channels: this.channels.map((c) => c.ch), look: this.look, target: this.target };
+    this.stopBeat();
     if (this.aiTimer) clearTimeout(this.aiTimer);
     this.channels.forEach((c) => c.off());
     this.channels = [];
@@ -160,9 +166,16 @@ export class TableHost {
     if (m.kind === 'join') {
       const token = typeof d.token === 'string' ? d.token : '';
       let i = token ? this.seats.findIndex((s) => s.token === token) : -1;
+      if (i < 0) i = this.seats.findIndex((s) => s.kind === 'human' && s.clientId === m.from); // same phone asking again (its welcome got lost)
       if (i < 0 && !this.state) i = this.seats.findIndex((s) => s.kind === 'open');
       if (i < 0) return this.send(m.from, 'rejected', { reason: this.state ? 'Game already started' : 'Table is full' });
       const seat = this.seats[i];
+      if (seat.kind === 'human' && seat.clientId === m.from) { // a known phone checking in: answer only that phone
+        this.send(m.from, 'welcome', { seat: i, token: seat.token });
+        if (this.state) this.send(m.from, 'view', { view: viewFor(this.state, i), look: this.look });
+        else this.send(m.from, 'lobby', { seats: this.lobby(), started: false, look: this.look, game: this.game });
+        return;
+      }
       this.seats[i] = {
         ...seat,
         kind: 'human',
@@ -177,7 +190,7 @@ export class TableHost {
       const i = this.seats.findIndex((s) => s.clientId === m.from);
       if (i < 0) return this.send(m.from, 'rejected', { reason: 'Not seated' });
       const err = this.act(i, String(d.token), d.action as RummyAction, Number(d.version));
-      if (err) this.send(m.from, 'rejected', { reason: err });
+      if (err && !d.retry) this.send(m.from, 'rejected', { reason: err });
     } else if (m.kind === 'next') {
       if (this.seats.some((s) => s.clientId === m.from && s.token === d.token)) this.newRound();
     }
@@ -239,19 +252,43 @@ export class TableClient {
   started = false;
   lastError = '';
   private off: () => void;
+  private lastRx = Date.now();
+  private myName = 'Guest';
+  private pending: { action: RummyAction; version: number; at: number; tries: number } | null = null;
+  private keep: ReturnType<typeof setInterval> | null = null;
+  private onWake = (): void => { this.checkIn(); };
   private listeners = new Set<() => void>();
   constructor(private room: string, private ch: Channel, private hostId?: string) {
     this.off = ch.subscribe((m) => this.handle(m));
+    // phones lose messages and sleep: keep asking until the host has answered, resend a move that got no reply,
+    // and check in again when the app wakes up or the network returns
+    this.keep = setInterval(() => this.tick(), 1500);
+    if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', this.onWake); window.addEventListener('online', this.onWake); }
+  }
+  private checkIn(): void {
+    if (this.detached || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    this.join(this.myName, this.token || undefined);
+  }
+  private tick(): void {
+    if (this.detached) return;
+    const p = this.pending;
+    if (p && this.view && this.view.version === p.version && Date.now() - p.at > 1800 && p.tries < 40) {
+      p.tries++; p.at = Date.now();
+      this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'act', data: { token: this.token, version: p.version, action: p.action, retry: true } });
+    }
+    if (Date.now() - this.lastRx > 3500 || this.seat < 0) this.checkIn(); // nothing heard for a while, or not seated yet
   }
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
   join(name: string, token?: string): void {
+    this.myName = name;
     this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'join', data: { name, token } });
   }
   act(action: RummyAction): void {
     if (!this.view) return;
+    this.pending = { action, version: this.view.version, at: Date.now(), tries: 0 };
     this.ch.post({
       room: this.room, from: this.clientId, to: '*', kind: 'act',
       data: { token: this.token, version: this.view.version, action }
@@ -263,23 +300,32 @@ export class TableClient {
   /** Hand this seat (channel, ids, token) to another game's client; this object then stops listening and will not close the channel. */
   detach(): { ch: Channel; room: string; clientId: string; seat: number; token: string; hostId: string | undefined; look: Look | null } {
     this.off();
+    this.stopKeep();
     this.detached = true;
     return { ch: this.ch, room: this.room, clientId: this.clientId, seat: this.seat, token: this.token, hostId: this.hostId, look: this.look };
   }
   private detached = false;
+  private stopKeep(): void {
+    if (this.keep) clearInterval(this.keep);
+    this.keep = null;
+    if (typeof document !== 'undefined') { document.removeEventListener('visibilitychange', this.onWake); window.removeEventListener('online', this.onWake); }
+  }
   close(): void {
     this.off();
+    this.stopKeep();
     if (!this.detached) this.ch.close();
   }
   private handle(m: Msg): void {
     if (m.room !== this.room || (m.to !== this.clientId && m.to !== '*')) return;
     this.hostId = this.hostId ?? m.from;
+    this.lastRx = Date.now();
     const d = m.data as Record<string, any>;
     if (m.kind === 'welcome') {
       this.seat = d.seat;
       this.token = d.token;
     } else if (m.kind === 'view') {
       this.view = d.view as RummyView;
+      if (this.pending && this.view.version !== this.pending.version) this.pending = null;
       if (d.look) this.look = d.look as Look;
     } else if (m.kind === 'lobby') {
       this.lobby = d.seats;
@@ -288,6 +334,7 @@ export class TableClient {
       if (d.look) this.look = d.look as Look;
     } else if (m.kind === 'rejected') {
       this.lastError = String(d.reason);
+      this.pending = null; // the host said no: do not send it again
     }
     this.listeners.forEach((f) => f());
   }

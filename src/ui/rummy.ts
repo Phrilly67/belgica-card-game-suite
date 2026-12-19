@@ -749,7 +749,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   layerEl.addEventListener('pointercancel', (e) => finish(e, true));
 
   // ---------- lifecycle ----------
-  (window as unknown as { __bcDebug: unknown }).__bcDebug = { rummy: () => ctl.view() };
+  (window as unknown as { __bcDebug: unknown }).__bcDebug = { rummy: () => ctl.view(), rummyAct: (a: RummyAction) => ctl.act(a) };
   const offChange = ctl.onChange(() => render());
   const ro = new ResizeObserver(() => {
     if (!board.clientWidth) return;

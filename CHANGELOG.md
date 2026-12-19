@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.7 — online play regression fixes
+Found by running the real online path (relay, presence, invites, secure channel) against a local stand-in for the Realtime service, with four phones, up to 30% lost messages and a service outage.
+- Joining a table no longer fails when a message is lost: guests keep asking until the host answers (before: about half of joins under heavy loss never connected). A guest who asks again never takes a second seat.
+- Moves that get no answer are sent again; the guest also checks in whenever it has heard nothing for a few seconds, and when the app wakes up or the network returns. Lost views, moves and invitations now repair themselves instead of leaving a frozen screen.
+- Encryption keys are re-announced every few seconds and a reloaded host's new key is used (a lost key message used to strand a phone for good).
+- Messages that fail to send while the connection drops are kept and sent when it returns; reconnecting is faster (under 3 s instead of up to 10 s) and the app reconnects as soon as it is visible/online again.
+- The host's seat list is repeated while the table waits, invitations are sent twice (duplicates are ignored), and Family online re-announces itself after a phone wakes up.
+- Hearts online gets the same repair logic.
+- Tall panels (family lobby, rules) scroll; the home screen friends list scrolls.
+- Online is a private family circle (Family code); the home screen shows who is online with a one-tap Play together.
+- Tests: 77 unit tests (new: lossy connections, "Only us"), plus end-to-end runs: invite → join → Rummy and Hearts through the real relay path; join under 30% loss 10/10; full 4-phone Hearts round under 30% loss; outage and recovery within about a second of the service returning; guest reload rejoins the same seat.
+
 ## 0.9.6
 - Online is now a private family circle: set a Family code (home screen or Settings) and only phones with the same code see each other. Strangers and unnamed "Guest" entries no longer show up.
 - Family online is shown on the home screen with a one-tap "Play together" button.
