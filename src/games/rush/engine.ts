@@ -1,16 +1,19 @@
-// Belgica Colour Rush: an original colour-matching shedding game for 2-4 players, played with a standard deck + 2 jokers.
+// UNO (Belgica): an original colour-matching shedding game for 2-4 players, played with a standard deck + 2 jokers.
 // Match the colour (suit) or the rank of the top card. Specials:  A = wild (name a colour) · 7 = next player draws 2 (stackable)
-// J = skip · Q = reverse · Joker = Colour Storm (name a colour, everyone else draws 1).  Down to one card? Call "Bel!" first or draw 2.
+// J = skip · Q = reverse · Joker = Colour Storm (name a colour, everyone else draws 1).  Down to ONE card? You must call "Uno!" within 5 seconds or you draw 2.
 import { Card, Suit, cardFromId, mulberry32, shuffle, standardDeck } from '../../core/cards';
 
 export const SUIT_NAMES: Record<Suit, string> = { S: 'Black', H: 'Red', D: 'Orange', C: 'Green' };
 export interface RState {
   n: number; hands: Card[][]; draw: Card[]; discard: Card[]; turn: number; dir: 1 | -1; colour: Suit; pending: number; drewThis: boolean;
   phase: 'play' | 'ended'; winner: number | null; roundPts: number; scores: number[]; target: number; round: number; seed: number; version: number; last: string;
+  /** the seat that is down to one card and has not yet called Uno! (the screen gives them 5 seconds) */
+  owes?: number | null;
 }
-export type RAction = { t: 'play'; id: string; colour?: Suit; bel?: boolean } | { t: 'draw' } | { t: 'pass' };
+export type RAction = { t: 'play'; id: string; colour?: Suit; bel?: boolean } | { t: 'draw' } | { t: 'pass' } | { t: 'uno' } | { t: 'penalty' };
+export const UNO_SECONDS = 5;
 export type RResult = { ok: true; state: RState } | { ok: false; error: string };
-export interface RView { seat: number; hand: Card[]; counts: number[]; top: Card; colour: Suit; turn: number; dir: 1 | -1; pending: number; drewThis: boolean; phase: RState['phase']; drawCount: number; scores: number[]; last: string }
+export interface RView { seat: number; hand: Card[]; counts: number[]; top: Card; colour: Suit; turn: number; dir: 1 | -1; pending: number; drewThis: boolean; phase: RState['phase']; drawCount: number; scores: number[]; last: string; owes: number | null }
 
 export const isJoker = (c: Card): boolean => c.id.startsWith('JK');
 const joker = (n: number): Card => ({ id: `JK${n}`, suit: 'S', rank: 0 });
@@ -24,12 +27,12 @@ export function newRound(seed: number, n: number, round = 1, scores: number[] = 
   if (i < 0) i = 0;
   const top = deck.splice(i, 1)[0];
   return { n, hands: hs, draw: deck, discard: [top], turn: round % n, dir: 1, colour: top.suit, pending: 0, drewThis: false, phase: 'play', winner: null, roundPts: 0,
-    scores: scores.length === n ? scores.slice() : Array(n).fill(0), target, round, seed, version: 0, last: '' };
+    scores: scores.length === n ? scores.slice() : Array(n).fill(0), target, round, seed, version: 0, last: '', owes: null };
 }
 export const nextRound = (s: RState): RState => newRound((s.seed * 1103515245 + 12345) >>> 0, s.n, s.round + 1, s.scores, s.target);
 
 export const viewFor = (s: RState, seat: number): RView => ({ seat, hand: s.hands[seat].slice(), counts: s.hands.map((h) => h.length), top: s.discard[s.discard.length - 1], colour: s.colour,
-  turn: s.turn, dir: s.dir, pending: s.pending, drewThis: s.drewThis, phase: s.phase, drawCount: s.draw.length, scores: s.scores.slice(), last: s.last });
+  turn: s.turn, dir: s.dir, pending: s.pending, drewThis: s.drewThis, phase: s.phase, drawCount: s.draw.length, scores: s.scores.slice(), last: s.last, owes: s.owes ?? null });
 
 export function canPlay(v: { top: Card; colour: Suit; pending: number }, c: Card): boolean {
   if (v.pending > 0) return !isJoker(c) && c.rank === 7;
@@ -52,8 +55,16 @@ function take(s: RState, seat: number, k: number): number {
 
 export function applyAction(s: RState, seat: number, a: RAction, name = (p: number) => `Player ${p + 1}`): RResult {
   if (s.phase !== 'play') return { ok: false, error: 'The round is over' };
+  if (a.t === 'uno' || a.t === 'penalty') {
+    // calling Uno! is allowed at any moment; the penalty is applied when the 5 seconds run out
+    if (s.owes !== seat) return { ok: false, error: 'Nothing to call' };
+    const u = clone(s); u.owes = null;
+    if (a.t === 'penalty') { take(u, seat, 2); u.last = `${name(seat)} forgot to call Uno! +2`; } else u.last = `${name(seat)}: UNO!`;
+    return { ok: true, state: u };
+  }
   if (s.turn !== seat) return { ok: false, error: 'Not your turn' };
   const n = clone(s);
+  if (n.owes === seat) { take(n, seat, 2); n.owes = null; n.last = `${name(seat)} forgot to call Uno! +2`; } // acting again without calling counts as forgetting
   const v = viewFor(s, seat);
   if (a.t === 'draw') {
     if (s.drewThis) return { ok: false, error: 'You already drew: play it or pass' };
@@ -90,9 +101,9 @@ export function applyAction(s: RState, seat: number, a: RAction, name = (p: numb
   else if (!isJoker(c) && c.rank === 12) { n.dir = (n.dir * -1) as 1 | -1; next = n.n === 2 ? seat : step(n, seat); msg += ' · reverse'; }
   else if (isJoker(c)) { for (let p = 0; p < n.n; p++) if (p !== seat) take(n, p, 1); msg += ` · COLOUR STORM: ${SUIT_NAMES[n.colour]}, everyone draws 1`; }
   else if (c.rank === 1) msg += ` · ${SUIT_NAMES[n.colour]}`;
-  if (n.hands[seat].length === 1 && !a.bel) { take(n, seat, 2); msg += ` · forgot to call Bel! +2`; }
+  if (n.hands[seat].length === 1 && !a.bel) n.owes = seat; // five seconds to call Uno!
   if (!n.hands[seat].length) {
-    n.phase = 'ended'; n.winner = seat;
+    n.phase = 'ended'; n.winner = seat; n.owes = null;
     n.roundPts = n.hands.reduce((t, h) => t + h.reduce((x, k) => x + cardValue(k), 0), 0);
     n.scores[seat] += n.roundPts;
     msg += ' · OUT!';

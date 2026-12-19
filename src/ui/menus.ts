@@ -57,7 +57,7 @@ export function mountHome(nav: Nav): Screen {
       h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
       h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
       h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
-    friendsBox ? null : h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush'),
+    friendsBox ? null : h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · UNO'),
     friendsBox ? h('div', { class: 'homefriends' }, friendsBox.el) : null,
     h('div', { class: 'stack', style: 'margin-top:12px' },
       h('button', { class: 'btn invite-friends', onclick: () => void inviteFriends(inviteNote) }, '👋 Invite friends')),
@@ -140,7 +140,7 @@ export function mountGames(nav: Nav): Screen {
         live('Spider', hasSavedSol('spider') ? 'Your game is waiting.' : 'Build eight runs from King to Ace. One, two or four suits.', hasSavedSol('spider') ? 'Continue' : 'Play', () => nav.go('spider', { resume: hasSavedSol('spider') }), 'spider'),
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
-        live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
+        live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
@@ -277,7 +277,7 @@ export function mountStats(nav: Nav): Screen {
     ...(s.freecell ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'FreeCell'), row('Games won', `${s.freecell.won} of ${s.freecell.played}`)] : []),
     ...(s.spider ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Spider'), row('Games won', `${s.spider.won} of ${s.spider.played}`)] : []),
     ...(s.bridge ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Contract Bridge'), row('Boards played', String(s.bridge.boards)), row('Contracts made', String(s.bridge.made))] : []),
-    ...(s.rush ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Colour Rush'), row('Rounds won', `${s.rush.roundsWon} of ${s.rush.rounds}`), row('Matches won', String(s.rush.matchesWon))] : []),
+    ...(s.rush ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'UNO'), row('Rounds won', `${s.rush.roundsWon} of ${s.rush.rounds}`), row('Matches won', String(s.rush.matchesWon))] : []),
     h('p', { class: 'note', style: 'margin-top:18px' }, 'Stored on this device only. Family leaderboards need accounts (planned).')));
   return { el: root, destroy: () => env.destroy() };
 }

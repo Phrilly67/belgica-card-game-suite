@@ -1,7 +1,7 @@
-// Belgica Colour Rush table: you against 1-3 computer players. Match the colour or the rank; call Bel! on your second-to-last card.
+// UNO table: you against 1-3 computer players. Match the colour or the rank; call Uno! within 5 seconds of reaching one card.
 import { Card, RANK_LABEL, SUIT_SYMBOL, Suit, randomSeed } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
-import { RAction, RState, RView, SUIT_NAMES, applyAction, canPlay, chooseAction, describe, isJoker, matchWinner, newRound, nextRound, playable, viewFor } from '../games/rush/engine';
+import { RAction, RState, RView, SUIT_NAMES, applyAction, canPlay, chooseAction, describe, isJoker, UNO_SECONDS, matchWinner, newRound, nextRound, playable, viewFor } from '../games/rush/engine';
 import { preloadCrowd, sfx } from './audio';
 import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
@@ -40,14 +40,15 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   board.append(dot);
   const drawBtn = h('button', { class: 'btn', onclick: () => doDraw() }, 'Draw');
   const passBtn = h('button', { class: 'btn', onclick: () => run({ t: 'pass' }, 0) }, 'Pass');
-  const belBtn = h('button', { class: 'btn', onclick: () => { armed = !armed; sfx.select(); render(); } }, 'Bel!');
+  const belBtn = h('button', { class: 'btn primary unobtn', onclick: () => { if (state && state.owes === 0) { sfx.select(); run({ t: 'uno' }, 0); } } }, 'UNO!');
   const playBtn = h('button', { class: 'btn primary', onclick: () => tapPlay() }, 'Play');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Colour Rush'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav, SAVE)),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('UNO'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav, SAVE)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, drawBtn, passBtn, belBtn, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
   let selected = '';
-  let armed = false;
+  let owesKey = '';
+  let owesTimer = 0, owesTick = 0;
   let lastRound = -1, endShown = false;
   let timer = 0;
   let lastMsg = '';
@@ -67,7 +68,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     if (!r.ok) { say(r.error, true); return false; }
     const was = state!;
     state = r.state;
-    if (seat === 0) { selected = ''; if (a.t === 'play') armed = false; }
+    if (seat === 0) { selected = ''; }
     if (a.t === 'draw') sfx.slide(); else if (a.t === 'play') sfx.place();
     if (state.last && state.last !== was.last) lastMsg = state.last;
     persist(); render();
@@ -80,14 +81,14 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     if (!c) return;
     if (!canPlay(view(), c)) return say(describeNeed(), true);
     if (isJoker(c) || c.rank === 1) return pickColour(c);
-    run({ t: 'play', id: c.id, bel: armed }, 0);
+    run({ t: 'play', id: c.id }, 0);
   }
   const describeNeed = (): string => (state!.pending ? 'Stack a 7 or draw the cards' : `Needs ${SUIT_NAMES[state!.colour]} or a ${RANK_LABEL[state!.discard[state!.discard.length - 1].rank] || 'Joker'}`);
   function pickColour(c: Card): void {
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' }, h('h2', {}, isJoker(c) ? 'Colour Storm!' : 'Pick a colour'),
       h('p', { class: 'muted' }, isJoker(c) ? 'Name the colour; everyone else draws a card.' : 'Name the colour that comes next.'),
       h('div', { class: 'colourpick' }, ...(['S', 'H', 'D', 'C'] as Suit[]).map((s) =>
-        h('button', { style: `background:${COLOUR_HEX[s]}`, 'aria-label': SUIT_NAMES[s], onclick: () => { ov.remove(); run({ t: 'play', id: c.id, colour: s, bel: armed }, 0); } }, SUIT_SYMBOL[s]))),
+        h('button', { style: `background:${COLOUR_HEX[s]}`, 'aria-label': SUIT_NAMES[s], onclick: () => { ov.remove(); run({ t: 'play', id: c.id, colour: s }, 0); } }, SUIT_SYMBOL[s]))),
       h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => ov.remove() }, 'Cancel'))));
     root.append(ov);
   }
@@ -99,15 +100,32 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     timer = window.setTimeout(() => { if (state && state.phase === 'play' && state.turn !== 0) { const t = state.turn; run(chooseAction(viewFor(state, t), LEVEL[t]), t); } }, slow);
   }
 
+  /** a player down to one card has 5 seconds to call Uno!, otherwise they draw 2 (computers included) */
+  function watchUno(v: RView): void {
+    const key = v.owes === null || v.phase !== 'play' ? '' : `${state!.round}:${v.owes}:${state!.version}`;
+    if (key !== owesKey) {
+      owesKey = key; window.clearTimeout(owesTimer); window.clearInterval(owesTick);
+      if (key) {
+        const seat = v.owes!, t0 = Date.now(), set = (): void => {
+          const left = Math.max(0, UNO_SECONDS - Math.floor((Date.now() - t0) / 1000));
+          belBtn.textContent = `UNO! ${left}`;
+        };
+        if (seat === 0) { set(); owesTick = window.setInterval(set, 250); }
+        owesTimer = window.setTimeout(() => { if (state && state.owes === seat && state.phase === 'play') { sfx.boo(); run({ t: 'penalty' }, seat); } }, UNO_SECONDS * 1000);
+      }
+    }
+    belBtn.style.visibility = v.owes === 0 && v.phase === 'play' ? '' : 'hidden';
+  }
+
   function render(): void {
     if (!state) return;
     const v = view();
     if (!L.W) layout();
     const fresh = v.phase === 'play' && state.round !== lastRound;
-    if (fresh) { lastRound = state.round; endShown = false; selected = ''; armed = false; layer.clear(); lastMsg = ''; }
+    if (fresh) { lastRound = state.round; endShown = false; selected = ''; layer.clear(); lastMsg = ''; }
     const { cw, ch, m, W, H } = L;
     info.textContent = `Round ${state.round} · to ${state.target} · you ${state.scores[0]}${state.scores.slice(1).map((x, i) => ` · ${nm(i + 1).split(' ')[0]} ${x}`).join('')}`;
-    oppEl.replaceChildren(...Array.from({ length: state.n - 1 }, (_, i) => i + 1).map((p) => h('div', { class: `opp${v.turn === p && v.phase === 'play' ? ' turn' : ''}` }, h('b', {}, nm(p)), h('span', {}, `${v.counts[p]} card${v.counts[p] === 1 ? '' : 's'}${v.counts[p] === 1 ? ' · BEL!' : ''}`))));
+    oppEl.replaceChildren(...Array.from({ length: state.n - 1 }, (_, i) => i + 1).map((p) => h('div', { class: `opp${v.turn === p && v.phase === 'play' ? ' turn' : ''}` }, h('b', {}, nm(p)), h('span', {}, `${v.counts[p]} card${v.counts[p] === 1 ? '' : 's'}${v.counts[p] === 1 ? ' · UNO!' : ''}`))));
     const keep = new Set<string>();
     const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; face?: string; delay?: number } = {}): void => { keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from, delay: ex.delay }, ex.face ?? id); };
     const pilesY = Math.round(Math.max(Math.round(4 + ch * OPP_FAN + m + 4), (H - ch * 2.1 - m) * 0.42));
@@ -143,8 +161,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     drawBtn.toggleAttribute('disabled', !mine || v.drewThis);
     drawBtn.textContent = v.pending ? `Draw ${v.pending}` : 'Draw';
     passBtn.style.visibility = mine && v.drewThis ? '' : 'hidden';
-    belBtn.style.visibility = v.hand.length === 2 && v.phase === 'play' ? '' : 'hidden';
-    belBtn.className = armed ? 'btn primary' : 'btn'; belBtn.textContent = armed ? 'Bel! ✓' : 'Bel!';
+    watchUno(v);
     playBtn.toggleAttribute('disabled', !(mine && selected));
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 900); }
     scheduleAi();
@@ -183,8 +200,8 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   }
   if (!state) {
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
-      h('div', { class: 'eyebrow' }, 'Belgica Colour Rush'), h('h2', {}, 'How many players?'),
-      h('p', { class: 'muted' }, 'Match the colour or the rank. A = wild · 7 = draw 2 · J = skip · Q = reverse · Joker = Colour Storm. Say Bel! on your second-to-last card.'),
+      h('div', { class: 'eyebrow' }, 'UNO'), h('h2', {}, 'How many players?'),
+      h('p', { class: 'muted' }, 'Match the colour or the rank. A = wild · 7 = draw 2 · J = skip · Q = reverse · Joker = Colour Storm. Down to one card? Press UNO! within 5 seconds or draw 2.'),
       h('div', { class: 'row' }, ...[2, 3, 4].map((n) => h('button', { class: 'btn primary', onclick: () => { ov.remove(); start(n); } }, `${n} players`))),
       h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => nav.go('games') }, 'Back'))));
     root.append(ov);
@@ -196,5 +213,5 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   requestAnimationFrame(() => { layout(); ro.observe(board); render(); });
   void PERSONALITIES; void describe;
   (window as unknown as { __bcDebug: unknown }).__bcDebug = { rush: () => state, rushAct: (a: RAction) => run(a, 0), rushStart: start };
-  return { el: root, destroy() { window.clearTimeout(timer); ro.disconnect(); jester.destroy(); env.destroy(); } };
+  return { el: root, destroy() { window.clearTimeout(timer); window.clearTimeout(owesTimer); window.clearInterval(owesTick); ro.disconnect(); jester.destroy(); env.destroy(); } };
 }

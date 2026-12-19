@@ -31,13 +31,20 @@ describe('colour rush', () => {
     for (let r = 0; r < 40 && matchWinner(s) === null; r++) { s = playOut(s, 'normal'); if (matchWinner(s) === null) s = nextRound(s); }
     expect(matchWinner(s)).not.toBeNull();
   });
-  it('forgetting Bel! costs two cards, calling it does not', () => {
+  it('down to one card: Uno! within the time, or the penalty draws two', () => {
     const s = newRound(8, 2);
     s.turn = 0; s.hands[0] = [s.hands[0].find((c) => c.suit === s.colour && c.rank !== 7 && c.rank !== 1 && c.rank < 11) ?? { id: '5' + s.colour, suit: s.colour, rank: 5 }, { id: '9H', suit: 'H', rank: 9 }];
     const id = s.hands[0][0].id;
     const a = applyAction(s, 0, { t: 'play', id });
-    expect(a.ok && a.state.hands[0].length).toBe(3);
-    const b = applyAction(s, 0, { t: 'play', id, bel: true });
-    expect(b.ok && b.state.hands[0].length).toBe(1);
+    expect(a.ok && a.state.owes).toBe(0);
+    expect(a.ok && a.state.hands[0].length).toBe(1);
+    if (!a.ok) return;
+    const called = applyAction(a.state, 0, { t: 'uno' });
+    expect(called.ok && called.state.owes).toBeNull();
+    expect(called.ok && called.state.hands[0].length).toBe(1);
+    const late = applyAction(a.state, 0, { t: 'penalty' });
+    expect(late.ok && late.state.hands[0].length).toBe(3);
+    expect(late.ok && late.state.owes).toBeNull();
+    expect(applyAction(a.state, 1, { t: 'uno' }).ok).toBe(false); // only the player with one card can call
   });
 });

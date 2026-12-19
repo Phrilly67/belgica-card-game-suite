@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.12
+- Colour Rush is now called UNO. "Bel!" is now "UNO!": when you are down to one card you have 5 seconds (countdown on the UNO! button) to call it, otherwise you draw 2. Computer players are held to the same rule. Rules text updated.
+
 ## 0.9.11
 - The ✕ button now really ends the game: the saved game is thrown away, so the next time you play it you get a new game (no more "Continue").
 

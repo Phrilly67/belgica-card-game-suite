@@ -30,7 +30,7 @@ export const RULES: Record<string, RuleSet> = {
     points: ['BIDDING: each side bids how many tricks above six it will win (level 1–7) and in which suit or No Trump. Highest bid becomes the contract; the others pass. Double and redouble are allowed.', 'The side that named the trump suit first plays the hand: the DECLARER. The partner (dummy) lays their cards face up and the declarer plays them.', 'PLAY: follow suit if you can; trumps beat other suits; highest card wins the trick.', 'SCORING: make your contract for points, with bonuses for overtricks and for bidding game (100+ points) or slam. Fail and the other side scores penalty points.']
   },
   rush: {
-    title: 'Colour Rush', goal: 'Our own game for 2–4: be first to empty your hand. Match the top card by colour (suit) or rank.',
-    points: ['Ace = wild (name a colour). 7 = next player draws 2 (and 7s can be stacked). Jack = skip. Queen = reverse. Joker = Colour Storm (name a colour; everyone else draws 1).', 'Cannot play? Draw a card, and play it if you can.', 'Down to one card? Press "Bel!" first, or draw 2 as a penalty.', 'The winner scores the points left in the others\' hands. Play to 100.']
+    title: 'UNO', goal: 'For 2–4 players: be first to empty your hand. Match the top card by colour (suit) or rank.',
+    points: ['Ace = wild (name a colour). 7 = next player draws 2 (and 7s can be stacked). Jack = skip. Queen = reverse. Joker = Colour Storm (name a colour; everyone else draws 1).', 'Cannot play? Draw a card, and play it if you can.', 'Down to ONE card? Press UNO! within 5 seconds of playing your second-to-last card (a countdown shows on the button). Too late, and you draw 2 as a penalty. Computer players must do it too.', 'The winner scores the points left in the others\' hands. Play to 100.']
   }
 };
