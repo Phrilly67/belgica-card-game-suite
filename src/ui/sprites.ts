@@ -2,7 +2,7 @@
 // Moving a card = changing its target transform; CSS transitions do the tweening, so a state change
 // animates with no per-frame JavaScript. This is the core of the "smooth on iPhone" strategy.
 import { RANK_LABEL, SUIT_SYMBOL, Suit } from '../core/cards';
-import { backUrl, faceUrl, getDeck } from '../decks/registry';
+import { backFx, backUrl, faceUrl, getDeck } from '../decks/registry';
 import { h } from './dom';
 import { settings } from './settings';
 
@@ -77,6 +77,7 @@ export class SpriteLayer {
       delete e.faceEl.dataset.s;
     }
     e.backEl.style.backgroundImage = `url("${backUrl(this.deck, this.back)}")`;
+    e.backEl.classList.toggle('sparkle', backFx(this.deck, this.back) === 'sparkle');
   }
 
   has(id: string): boolean {

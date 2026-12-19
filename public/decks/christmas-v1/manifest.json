@@ -71,6 +71,22 @@
       "id": "evergreen-star",
       "name": "Evergreen Star",
       "file": "evergreen-star.webp"
+    },
+    {
+      "id": "belgica-ornate",
+      "name": "Belgica Ornate",
+      "file": "belgica-ornate.webp"
+    },
+    {
+      "id": "xmas-ornate",
+      "name": "Ornate Christmas",
+      "file": "xmas-ornate.webp"
+    },
+    {
+      "id": "sparkling-gold",
+      "name": "Sparkling Gold",
+      "file": "sparkling-gold.webp",
+      "fx": "sparkle"
     }
   ],
   "defaultBack": "midnight-star",

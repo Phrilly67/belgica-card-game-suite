@@ -282,3 +282,17 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .tile h3 { font-size: 21px; }
 .topbar .btn { min-height: 48px; }
 .tile h3 { padding-right: 58px; }
+
+/* sparkling gold back: gently pulsing glitter (off in low-power mode and with reduced motion) */
+.back.sparkle::before, .back.sparkle::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.back.sparkle::before {
+  background-image: radial-gradient(circle, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle, #fff6c8 0 1px, transparent 2px);
+  background-size: 23% 17%, 31% 23%; background-position: 3% 8%, 17% 31%; opacity: .15; animation: glitterA 3.4s ease-in-out infinite;
+}
+.back.sparkle::after {
+  background-image: radial-gradient(circle, #fff 0 1.4px, transparent 2.6px), radial-gradient(circle, #ffe9a0 0 1px, transparent 2px);
+  background-size: 29% 21%, 19% 27%; background-position: 14% 40%, 9% 4%; opacity: .75; animation: glitterB 3.4s ease-in-out infinite;
+}
+@keyframes glitterA { 0%, 100% { opacity: .1; } 50% { opacity: .85; } }
+@keyframes glitterB { 0%, 100% { opacity: .85; } 50% { opacity: .1; } }
+.lite .back.sparkle::before, .lite .back.sparkle::after, .reduce .back.sparkle::before, .reduce .back.sparkle::after { animation: none; }

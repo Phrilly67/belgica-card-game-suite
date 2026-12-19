@@ -102,6 +102,12 @@ export function preloadDeck(deckId: string): void {
   next();
 }
 
+export function backFx(deckId: string, backId: string): string {
+  const d = getDeck(deckId);
+  const b = d.backs.find((x) => x.id === backId) ?? d.backs.find((x) => x.id === d.defaultBack) ?? d.backs[0];
+  return (b as { fx?: string }).fx ?? '';
+}
+
 export function backUrl(deckId: string, backId: string): string {
   const d = getDeck(deckId);
   const b = d.backs.find((x) => x.id === backId) ?? d.backs.find((x) => x.id === d.defaultBack) ?? d.backs[0];
