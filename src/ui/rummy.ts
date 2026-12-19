@@ -29,8 +29,9 @@ interface Controller {
   names(): string[];
   personalities(): (string | undefined)[];
   nextRound(): void;
-  lobby(): { room: string; seats: LobbySeat[]; canStart: boolean; game: GameChoice | null } | null;
+  lobby(): { room: string; seats: LobbySeat[]; canStart: boolean; game: GameChoice | null; fill?: boolean } | null;
   chooseGame?(g: GameChoice, target: number): void;
+  setFill?(on: boolean): void;
   start(): void;
   destroy(): void;
 }
@@ -51,9 +52,10 @@ class LocalController implements Controller {
   personalities = () => this.host.seats.map((s) => s.personality);
   nextRound = () => this.host.newRound();
   lobby() {
-    return this.host.state ? null : { room: this.room, seats: this.host.lobby(), canStart: true, game: this.host.game };
+    return this.host.state ? null : { room: this.room, seats: this.host.lobby(), canStart: true, game: this.host.game, fill: this.host.fillComputers };
   }
   chooseGame = (g: GameChoice, target: number) => this.host.setGame(g, target);
+  setFill = (on: boolean) => this.host.setFill(on);
   start = () => this.host.start();
   destroy = () => this.host.close();
 }
@@ -586,6 +588,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null;
     const seatRows = seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : '✓ joined')));
     const chosen = lob?.game ?? null;
+    const fill = lob?.fill !== false;
+    const joined = seats.filter((s) => s.kind === 'human').length;
+    const hearts = chosen?.id === 'hearts';
+    const needMore = !fill && (hearts ? joined < seats.length : joined < 2);
     const el = ctl.isHost
       ? h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
           h('div', { class: 'eyebrow' }, 'Family table'),
@@ -594,11 +600,15 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
           ...seatRows, status,
           friendsBox ? friendsBox.el : null,
           h('h3', { style: 'margin:14px 0 6px;font:700 16px var(--serif);color:var(--gold)' }, 'Choose the game'),
-          h('div', { class: 'gamechoice' }, ...MP_GAMES.filter((g) => !('seats' in g) || seats.length === g.seats).map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
+          h('div', { class: 'gamechoice' }, ...MP_GAMES.filter((g) => !('seats' in g) || (seats.length === g.seats && (fill || joined === g.seats))).map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
             h('b', {}, g.name), h('span', {}, g.detail)))),
           h('p', { class: 'note' }, 'Only games that can be played online are listed. Everyone sees the game you pick.'),
-          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => startChosen() }, chosen ? `Start ${chosen.name}` : 'Choose a game to start'); b.toggleAttribute('disabled', !chosen); return b; })(),
-          h('p', { class: 'note' }, 'Empty seats are played by the computer. Nothing is dealt until you press Start.'),
+          h('h3', { style: 'margin:14px 0 6px;font:700 16px var(--serif);color:var(--gold)' }, 'Empty seats'),
+          h('div', { class: 'gamechoice' },
+            h('button', { class: `gc${fill ? ' on' : ''}`, onclick: () => ctl.setFill?.(true) }, h('b', {}, 'Computer players'), h('span', {}, 'fill the empty seats')),
+            h('button', { class: `gc${fill ? '' : ' on'}`, onclick: () => ctl.setFill?.(false) }, h('b', {}, 'Only us'), h('span', {}, 'just the people here'))),
+          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => startChosen() }, !chosen ? 'Choose a game to start' : needMore ? (hearts ? 'Hearts needs all 4 seats filled' : 'Wait for at least 2 players') : `Start ${chosen.name}`); b.toggleAttribute('disabled', !chosen || needMore); return b; })(),
+          h('p', { class: 'note' }, fill ? 'Empty seats are played by the computer.' : 'Only the people who have joined will play.'),
           h('div', { class: 'row' },
             h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite by message'),
             h('button', { class: 'btn small', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel')),
