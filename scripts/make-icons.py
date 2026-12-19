@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""Build the home-screen / PWA icons from the default deck's artwork (A♠, K♥, Joker fan on midnight blue)."""
+"""Build the home-screen / PWA icons from the default deck's artwork (A♠, K♥, Joker fan on the Belgian flag)."""
 from PIL import Image, ImageDraw, ImageFilter
 S = 1024
 D = 'public/decks/christmas-v2/faces/'
 
 def bg():
-    im = Image.new('RGB', (S, S), '#0a1020'); d = ImageDraw.Draw(im)
-    for r in range(720, 0, -6):
-        t = r / 720
-        d.ellipse((S/2-r, S*0.44-r, S/2+r, S*0.44+r), fill=(int(10+30*(1-t)), int(16+40*(1-t)), int(32+80*(1-t))))
-    return im
+    """Belgian flag (black / yellow / red) behind the cards, with a soft vignette so the cards pop."""
+    im = Image.new('RGB', (S, S)); d = ImageDraw.Draw(im)
+    for i, col in enumerate(('#111111', '#f6c515', '#d4202e')):
+        d.rectangle((i*S/3, 0, (i+1)*S/3, S), fill=col)
+    v = Image.new('L', (S, S), 0); vd = ImageDraw.Draw(v)
+    vd.ellipse((-S*0.25, -S*0.25, S*1.25, S*1.25), fill=255)
+    v = v.filter(ImageFilter.GaussianBlur(120))
+    dark = Image.new('RGB', (S, S), '#05070d')
+    return Image.composite(im, Image.blend(im, dark, 0.55), v)
 
 def fan(im, scale):
     for cid, rot, dx in (('1S', -22, -150), ('13H', 0, 0), ('JK1', 22, 150)):
