@@ -7,6 +7,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { ruleBox } from './rulebox';
 import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
@@ -61,7 +62,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     L = { cw, ch: Math.round(cw * 1.4), m: Math.max(6, Math.round(W * 0.02)), W, H };
     layer.setSize(L.cw, L.ch);
   }
-  const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
+  const say = (msg: string, err = false): void => { if (err) { sfx.error(); ruleBox(root, msg); } banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
 
   function run(a: RAction, seat: number): boolean {
     const r = applyAction(state!, seat, a, nm);
@@ -70,7 +71,12 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     state = r.state;
     if (seat === 0) { selected = ''; }
     if (a.t === 'draw') sfx.slide(); else if (a.t === 'play') sfx.place();
-    if (state.last && state.last !== was.last) lastMsg = state.last;
+    if (state.last && state.last !== was.last) {
+      lastMsg = state.last;
+      const m = /· (.*)$/.exec(state.last)?.[1] ?? '';
+      if (/forgot to call Uno/.test(state.last)) ruleBox(root, state.last.replace(/^.*(?=\S+ forgot)/, ''), 'Penalty');
+      else if (/draws 2 and misses|skip|reverse|COLOUR STORM/.test(m)) ruleBox(root, m.replace(/^COLOUR STORM/, 'Colour Storm'), 'Special card');
+    }
     persist(); render();
     return true;
   }

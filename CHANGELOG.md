@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.15
+- Rules now announce themselves: when a move is not allowed, or a rule kicks in (UNO special cards, the Uno! penalty), a gold-rimmed box appears on the table with the rule, in every game.
+
 ## 0.9.14
 - UNO: a 7 no longer forces the next player to stack another 7. The next player simply draws 2 and misses a turn, so you can always play the same suit or the same number.
 

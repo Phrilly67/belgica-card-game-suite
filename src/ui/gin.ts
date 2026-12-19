@@ -11,6 +11,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { ruleBox } from './rulebox';
 import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
@@ -76,7 +77,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   }
 
   function say(msg: string, err = false): void {
-    if (err) sfx.error();
+    if (err) { sfx.error(); ruleBox(root, msg); }
     banner.className = 'banner';
     banner.textContent = msg;
     window.setTimeout(render, err ? 2200 : 0);

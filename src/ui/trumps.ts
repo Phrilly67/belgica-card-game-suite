@@ -6,6 +6,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { ruleBox } from './rulebox';
 import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
@@ -55,7 +56,7 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
     L = { cw, ch: Math.round(cw * 1.4), m: Math.max(6, Math.round(W * 0.02)), W, H };
     layer.setSize(L.cw, L.ch);
   }
-  const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
+  const say = (msg: string, err = false): void => { if (err) { sfx.error(); ruleBox(root, msg); } banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
 
   const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : fanOrigin(seatFan(seat, L), L);
   /** where a player's won-trick pile sits (top-left of the half-size stack), clear of the face-down fans */

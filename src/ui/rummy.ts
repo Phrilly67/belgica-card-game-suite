@@ -11,6 +11,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { ruleBox } from './rulebox';
 import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { friendsPanel } from './menus';
@@ -229,7 +230,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   }
 
   function showError(msg: string): void {
-    sfx.error();
+    sfx.error(); ruleBox(root, msg);
     banner.className = 'banner';
     banner.textContent = msg;
     clearTimeout(errTimer);

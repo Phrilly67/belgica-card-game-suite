@@ -391,3 +391,13 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .field > div:first-child { flex: 1 1 150px; min-width: 0; }
 .field .seg { max-width: 100%; margin-left: auto; }
 .field .seg button { flex: 1 1 auto; white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+
+/* rule notice: a gold-rimmed box in the middle of the table */
+.rulebox { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 7000; width: min(82%, 340px); box-sizing: border-box; padding: 14px 18px 16px; text-align: center; color: var(--ivory);
+  background: linear-gradient(180deg, rgba(24, 18, 44, .96), rgba(12, 10, 28, .96)); border: 2.5px solid transparent; border-radius: 16px;
+  background-clip: padding-box; box-shadow: 0 0 0 2.5px #d9b45a, 0 0 0 5px rgba(120, 82, 20, .9), 0 0 0 6.5px #f1d98f, 0 14px 40px rgba(0, 0, 0, .6); animation: ruleIn .22s ease-out; pointer-events: auto; }
+.rulebox.out { opacity: 0; transition: opacity .3s; }
+.rulebox-t { font: 700 12px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--gold); margin-bottom: 7px; }
+.rulebox-m { font: 600 17px/1.3 var(--serif); }
+@keyframes ruleIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rulebox { animation: none; } }
