@@ -6,8 +6,11 @@ import { newId } from './transport';
 
 export interface Friend { id: string; name: string; room?: string; me: boolean }
 interface PresenceMeta { name: string; room?: string }
+export interface Invite { to: string; from: string; room: string; game: string }
 interface PCh {
   on(type: 'presence', f: { event: string }, cb: () => void): PCh;
+  on(type: 'broadcast', f: { event: string }, cb: (p: { payload: unknown }) => void): PCh;
+  send(m: { type: 'broadcast'; event: string; payload: unknown }): Promise<unknown>;
   subscribe(cb: (s: string) => void): PCh;
   presenceState(): Record<string, PresenceMeta[]>;
   track(p: PresenceMeta): Promise<unknown>;
@@ -26,6 +29,14 @@ class Presence {
   private subs = new Set<(f: Friend[]) => void>();
   private list: Friend[] = [];
   private starting = false;
+  private inviteFns = new Set<(i: Invite) => void>();
+  /** called when someone invites *you* to their table */
+  onInvite(fn: (i: Invite) => void): () => void { this.inviteFns.add(fn); return () => this.inviteFns.delete(fn); }
+  /** invite one online friend (by presence id) to your open table */
+  invite(toId: string, room: string, game = 'rummy'): void {
+    if (!this.ch || !this.ready) return;
+    void this.ch.send({ type: 'broadcast', event: 'invite', payload: { to: toId, from: this.name, room, game } satisfies Invite }).catch(() => undefined);
+  }
 
   available = (): boolean => !!relayConfig();
   friends = (): Friend[] => this.list;
@@ -55,8 +66,11 @@ class Presence {
       const { RealtimeClient } = await import('@supabase/realtime-js');
       const wss = cfg.url.replace(/^http/, 'ws') + '/realtime/v1';
       this.client = new RealtimeClient(wss, { params: { apikey: cfg.key, eventsPerSecond: 5 } }) as unknown as PClient;
-      this.ch = this.client.channel('belgica-cards:lobby', { config: { presence: { key: this.id } } });
-      this.ch.on('presence', { event: 'sync' }, () => this.sync()).subscribe((s) => {
+      this.ch = this.client.channel('belgica-cards:lobby', { config: { presence: { key: this.id }, broadcast: { self: false } } });
+      this.ch.on('presence', { event: 'sync' }, () => this.sync()).on('broadcast', { event: 'invite' }, (p) => {
+        const i = p.payload as Invite;
+        if (i && i.to === this.id && /^[A-Z0-9]{4}$/.test(i.room)) this.inviteFns.forEach((f) => f(i));
+      }).subscribe((s) => {
         this.ready = s === 'SUBSCRIBED';
         if (this.ready) this.push();
       });

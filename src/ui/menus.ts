@@ -62,20 +62,34 @@ export function mountHome(nav: Nav): Screen {
 }
 
 /** Live "Friends online" card: who has the app open right now, with Join on anyone hosting an open table. */
-export function friendsPanel(nav: Nav): { el: HTMLElement; destroy: () => void } {
+export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined } = {}): { el: HTMLElement; destroy: () => void } {
   const box = h('div', { class: 'friends' });
+  const invited = new Set<string>();
+  const myName = (): string => settings().playerName.trim() || 'Guest';
   const draw = (list: Friend[]): void => {
     const others = list.filter((f) => !f.me);
     const me = list.find((f) => f.me);
+    const row = (f: Friend): HTMLElement => {
+      let action: HTMLElement;
+      const room = opts.room?.();
+      if (opts.room) {
+        // inside a table lobby: one tap sends them an invitation
+        action = room
+          ? h('button', { class: `btn small${invited.has(f.id) ? '' : ' primary'}`, onclick: () => { presence.invite(f.id, room); invited.add(f.id); draw(presence.friends()); } }, invited.has(f.id) ? 'Invited ✓ (again)' : '+ Add to game')
+          : h('span', { class: 'muted' }, 'online');
+      } else if (f.room) {
+        action = h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'remote', room: f.room, name: myName() }) }, 'Join their game');
+      } else {
+        // games screen: start a family table and invite them in one tap
+        action = h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''], invite: [f.id] }) }, 'Play together');
+      }
+      return h('div', { class: 'seatrow' }, h('span', {}, h('i', { class: 'dot' }), f.name, f.room && opts.room === undefined ? h('small', { class: 'muted' }, ' · hosting') : null), action);
+    };
     box.replaceChildren(
-      h('div', { class: 'friendshead' }, h('span', { class: 'dot' }), h('b', {}, `Friends online${others.length ? ` · ${others.length}` : ''}`)),
+      h('div', { class: 'friendshead' }, h('span', { class: 'dot' }), h('b', {}, `Family online${others.length ? ` · ${others.length}` : ''}`)),
       !settings().showOnline ? h('p', { class: 'muted' }, 'You are hidden. Turn on “Show me online” in Settings to see and be seen.')
-        : !others.length ? h('p', { class: 'muted' }, me ? 'Nobody else is online right now.' : 'Connecting…')
-        : h('div', {}, ...others.map((f) => h('div', { class: 'seatrow' },
-            h('span', {}, h('i', { class: 'dot' }), f.name),
-            f.room
-              ? h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'remote', room: f.room, name: settings().playerName.trim() || 'Guest' }) }, 'Join table')
-              : h('span', { class: 'muted' }, 'online')))));
+        : !others.length ? h('p', { class: 'muted' }, me ? 'Nobody else is online right now. When a family member opens the game they appear here automatically.' : 'Connecting…')
+        : h('div', {}, ...others.map(row)));
   };
   draw(presence.friends());
   const off = presence.subscribe(draw);
@@ -92,6 +106,8 @@ export function mountGames(nav: Nav): Screen {
   root.append(
     header(nav, 'Choose a game', 'home'),
     h('div', { class: 'scroll', style: 'flex:1' },
+      friends ? h('div', { class: 'stack', style: 'margin:0 auto 12px' }, h('button', { class: 'btn invite-friends big', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''] }) }, '👪 Play Rummy online with family')) : null,
+      friends ? friends.el : null,
       h('div', { class: 'grid' },
         live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike')),
         live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup')),
@@ -102,7 +118,6 @@ export function mountGames(nav: Nav): Screen {
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') })),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() })),
         live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }))),
-      friends ? friends.el : null,
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
