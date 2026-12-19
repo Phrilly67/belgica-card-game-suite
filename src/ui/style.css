@@ -161,6 +161,10 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .opp.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 205, 138, .55); }
 .opp b { display: block; font: 700 13px var(--serif); color: var(--gold); letter-spacing: .02em; }
 .opp span { font: 600 11px var(--sans); color: rgba(247, 240, 221, .8); }
+.board > .opps { position: absolute; inset: 0; display: block; padding: 0; z-index: 2; pointer-events: none; }
+.board > .opps .opp { position: absolute; min-width: 0; padding: 5px 6px; box-sizing: border-box; }
+.board > .opps .opp span { white-space: nowrap; font-size: 10.5px; }
+.board > .opps .opp b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .opp .say { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 4px); z-index: 30; width: max-content; max-width: 190px; background: #fbf3de; color: #2a1d05; font: italic 600 12px/1.3 var(--serif); padding: 6px 9px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; }
 .opp .say.on { opacity: 1; }
 .banner { text-align: center; font: 600 13px var(--sans); color: var(--gold); padding: 3px 12px; min-height: 22px; letter-spacing: .03em; }
@@ -171,7 +175,7 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .meld-zone { position: absolute; border-radius: 12px; border: 1px dashed rgba(230, 205, 138, .22); }
 .meld-hit { position: absolute; border-radius: 8px; transition: box-shadow .2s; }
 .meld-hit.ok { box-shadow: 0 0 0 2px var(--gold), 0 0 16px 3px rgba(230, 205, 138, .7); cursor: pointer; }
-.counter { position: absolute; font: 700 12px var(--sans); color: var(--ivory); background: rgba(10, 16, 32, .85); border: 1px solid rgba(230, 205, 138, .5); border-radius: 99px; padding: 2px 8px; transform: translate(-50%, 0); pointer-events: none; z-index: 5000; }
+.counter { position: absolute; font: 700 11px/1 var(--sans); color: var(--ivory); background: rgba(10, 16, 32, .85); border: 1px solid rgba(230, 205, 138, .5); border-radius: 99px; padding: 3px 7px; transform: translate(-50%, 0); pointer-events: none; z-index: 5000; }
 .room { font: 700 34px var(--serif); letter-spacing: .3em; color: var(--gold); margin: 6px 0; }
 .seatrow { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid rgba(230, 205, 138, .25); border-radius: 12px; margin-top: 8px; text-align: left; background: rgba(10, 16, 32, .6); }
 .seatrow select { background: #0e1630; color: var(--ivory); border: 1px solid rgba(230, 205, 138, .4); border-radius: 8px; padding: 8px; font: 600 14px var(--sans); }
