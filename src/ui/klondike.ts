@@ -7,7 +7,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, clamp, fmtTime, h } from './dom';
 import { Environment } from './env';
 import { Jester, QUIPS, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { onSettings, settings, update } from './settings';
 import { SpriteLayer } from './sprites';
@@ -35,9 +35,9 @@ export function mountKlondike(nav: Nav): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, h('div', { class: 'stats' }, h('span', {}, 'Score ', scoreEl), h('span', {}, 'Moves ', movesEl), h('span', {}, timeEl))),
+      h('div', { class: 'grow' }, gameTitle('Klondike'), h('div', { class: 'stats' }, h('span', {}, 'Score ', scoreEl), h('span', {}, 'Moves ', movesEl), h('span', {}, timeEl))),
       h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'),
-      exitButton(nav)
+      rulesButton('klondike'), exitButton(nav)
     ),
     board,
     h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, autoBtn, drawSeg)
@@ -306,9 +306,10 @@ export function mountKlondike(nav: Nav): Screen {
             h('tr', {}, h('td', {}, 'Moves'), h('td', {}, String(st.moves))),
             h('tr', {}, h('td', {}, 'Time'), h('td', {}, fmtTime(elapsed))),
             h('tr', {}, h('td', {}, 'Games won'), h('td', {}, `${stats.won} of ${stats.played}`))),
-          h('div', { class: 'row' },
-            h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-            h('button', { class: 'btn primary', onclick: () => { ov.remove(); newDeal(); } }, 'Play again'))));
+          h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' },
+            h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+            h('button', { class: 'btn primary', onclick: () => { ov.remove(); newDeal(); } }, 'Yes, play again'))));
       root.append(ov);
     }, settings().reduceMotion ? 200 : 1500);
   }

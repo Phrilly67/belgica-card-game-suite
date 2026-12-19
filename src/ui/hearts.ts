@@ -9,7 +9,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { drawFan, fanHalf, fanOrigin, seatFan } from './oppfan';
 import { PILE_SCALE, renderPiles } from './piles';
@@ -73,7 +73,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
   const info = h('span', {});
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play');
   root.append(
-    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
+    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Hearts'), h('div', { class: 'stats' }, info)), rulesButton('hearts'), exitButton(nav, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
@@ -228,8 +228,9 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
       h('table', {}, h('tr', {}, h('td', {}, 'Player'), h('td', {}, 'Round'), h('td', {}, 'Total')),
         ...[0, 1, 2, 3].map((p) => h('tr', {}, h('td', {}, nm(p)), h('td', {}, String(rp[p])), h('td', {}, String(v.scores[p]))))),
       ctl.isHost ? null : h('p', { class: 'muted' }, 'Waiting for the host to start the next round…'),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-        ctl.isHost ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); ctl.next(); } }, matchOver ? 'New match' : 'Next round') : null)));
+      h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+        ctl.isHost ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); ctl.next(); } }, matchOver ? 'Yes, new match' : 'Yes, next round') : null)));
     root.append(ov);
   }
 

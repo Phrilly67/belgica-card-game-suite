@@ -379,3 +379,9 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 
 /* exit button (top right of every game) */
 .exitbtn { flex: none; color: #ffb4a8; border-color: rgba(255, 140, 120, .55); }
+
+.rulesbtn { flex: none; font: italic 700 18px/1 var(--serif); color: var(--gold); border-color: var(--gold); }
+
+.panel .ask { margin: 10px 0 2px; font-weight: 700; text-align: center; }
+
+.gametitle { font: 700 15px/1.1 var(--serif); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

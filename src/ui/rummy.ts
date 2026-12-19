@@ -11,7 +11,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { friendsPanel } from './menus';
 import { presence } from '../net/presence';
@@ -184,9 +184,9 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, h('div', { class: 'stats' }, roundEl)),
+      h('div', { class: 'grow' }, gameTitle('Rummy'), h('div', { class: 'stats' }, roundEl)),
       h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪'),
-      exitButton(nav, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
+      rulesButton('rummy'), exitButton(nav, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
     ),
     banner, board,
     h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)
@@ -546,10 +546,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
         h('div', { class: 'eyebrow' }, `Round ${v.round}`),
         h('h2', {}, title),
         h('table', {}, h('tr', {}, h('td', {}, 'Player'), h('td', {}, 'Round'), h('td', {}, 'Total')), ...rows),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
+        h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
           ctl.isHost
-            ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); ctl.nextRound(); } }, v.matchWinner !== null ? 'New match' : 'Next round')
+            ? h('button', { class: 'btn primary', onclick: () => { ov.remove(); ctl.nextRound(); } }, v.matchWinner !== null ? 'Yes, new match' : 'Yes, next round')
             : h('span', { class: 'muted' }, 'Waiting for the host…'))));
     root.append(ov);
     if (ctl.isHost) try { localStorage.removeItem(SAVE); } catch { /* ignore */ }

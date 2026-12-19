@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.9
+- An (i) Rules button at the top right of every game, next to the exit button.
+- The game name is shown at the top of every game screen.
+- When a round, hand, board or game finishes you are asked "Play another round?": Yes continues, Close game returns to the game list.
+
 ## 0.9.8
 - Every game now has a ✕ Exit button in the top bar (Klondike, Spider, FreeCell, Rummy, Gin, Hearts, Trumps, Colour Rush, Bridge). It asks once, then returns to the game list; online games warn that the host leaving ends the table.
 - Groundwork for online play in the remaining games (shared seated-game host/client).

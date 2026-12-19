@@ -6,7 +6,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { PILE_SCALE, renderPiles } from './piles';
@@ -39,7 +39,7 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
   const info = h('span', {});
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play card');
   root.append(
-    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav)),
+    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Trumps'), h('div', { class: 'stats' }, info)), rulesButton('trumps'), exitButton(nav)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
@@ -185,8 +185,9 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
       h('table', {}, h('tr', {}, h('td', {}, 'Side'), h('td', {}, 'Tricks'), h('td', {}, 'Round'), h('td', {}, 'Total')),
         h('tr', {}, h('td', {}, 'You + Oom Gaston'), h('td', {}, String(r.tricks[0])), h('td', {}, `+${r.pts[0]}`), h('td', {}, String(v.scores[0]))),
         h('tr', {}, h('td', {}, 'Martine + Annelies'), h('td', {}, String(r.tricks[1])), h('td', {}, `+${r.pts[1]}`), h('td', {}, String(v.scores[1])))),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = matchOver ? newRound(randomSeed(), 1, [0, 0], state.target) : nextRound(state); persist(); render(); } }, matchOver ? 'New match' : 'Next round'))));
+      h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = matchOver ? newRound(randomSeed(), 1, [0, 0], state.target) : nextRound(state); persist(); render(); } }, matchOver ? 'Yes, new match' : 'Yes, next round'))));
     root.append(ov);
   }
 

@@ -7,7 +7,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton } from './exit';
+import { exitButton, gameTitle, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -42,7 +42,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   const passBtn = h('button', { class: 'btn', onclick: () => run({ t: 'pass' }, 0) }, 'Pass');
   const belBtn = h('button', { class: 'btn', onclick: () => { armed = !armed; sfx.select(); render(); } }, 'Bel!');
   const playBtn = h('button', { class: 'btn primary', onclick: () => tapPlay() }, 'Play');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav)),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Colour Rush'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, drawBtn, passBtn, belBtn, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
@@ -160,8 +160,9 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
       h('h2', {}, mw !== null ? (mw === 0 ? 'You win the match!' : `${nm(mw)} wins the match`) : won ? 'You are out!' : `${nm(s.winner!)} is out`),
       h('p', { class: 'muted' }, `${won ? 'You score' : nm(s.winner!) + ' scores'} ${s.roundPts} from the cards left in hand.`),
       h('table', {}, h('tr', {}, h('td', {}, 'Player'), h('td', {}, 'Total')), ...s.scores.map((x, p) => h('tr', {}, h('td', {}, nm(p)), h('td', {}, String(x))))),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Menu'),
-        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = mw !== null ? newRound(randomSeed(), s.n, 1, [], s.target) : nextRound(s); persist(); render(); } }, mw !== null ? 'New match' : 'Next round'))));
+      h('p', { class: 'ask' }, 'Play another round?'),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
+        h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = mw !== null ? newRound(randomSeed(), s.n, 1, [], s.target) : nextRound(s); persist(); render(); } }, mw !== null ? 'Yes, new match' : 'Yes, next round'))));
     root.append(ov);
   }
 
