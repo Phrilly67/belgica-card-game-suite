@@ -268,6 +268,7 @@ export function mountKlondike(nav: Nav): Screen {
     over = true;
     stopTimer();
     sfx.win();
+    sfx.cheer();
     celebrate(root);
     const st = game.state;
     mutateStats((s) => {

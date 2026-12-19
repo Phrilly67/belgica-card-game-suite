@@ -4,8 +4,10 @@ import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
 import { HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
-import { BroadcastChannelTransport, MemoryHub, newRoomCode } from '../net/transport';
-import { sfx } from './audio';
+import { MemoryHub, newRoomCode } from '../net/transport';
+import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
+import { FAN_DROP, fanAt } from './fan';
+import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
@@ -100,15 +102,21 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   // ---------- controller ----------
   let ctl: Controller;
+  const relays: { status: RelayStatus; onStatus: (s: RelayStatus) => void }[] = [];
+  let rejoin: (() => void) | null = null; // remote seats: ask the host for the current view again
   let room = params.room ?? newRoomCode();
   if (params.mode === 'remote') {
-    const client = new TableClient(room, new BroadcastChannelTransport(room));
+    const link = clientLink(room);
+    const client = new TableClient(room, link.channel);
+    relays.push(...(link.relay ? [link.relay] : []));
     let token: string | undefined;
     try { token = localStorage.getItem(`bc.seat.${room}`) ?? undefined; } catch { /* ignore */ }
     client.onChange(() => {
       if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
     });
-    client.join(params.name || 'Guest', token);
+    const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
+    join();
+    rejoin = join;
     ctl = new RemoteController(client, room);
   } else {
     let snap: HostSnapshot | undefined;
@@ -125,7 +133,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       for (let i = 1; i < n; i++) if (!params.share) host.setSeatAi(i, ops[i - 1] ?? PERSONALITIES[1].id);
       else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
     }
-    if (params.share) host.addChannel(new BroadcastChannelTransport(room));
+    if (params.share) for (const l of hostLinks(room)) { host.addChannel(l.channel); if (l.relay) relays.push(l.relay); }
     else host.addChannel(new MemoryHub().create());
     ctl = new LocalController(host, room);
     if (!snap && !params.share) host.start();
@@ -164,13 +172,17 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   let endShown = false;
   let errTimer = 0;
   let hitEls: HTMLElement[] = [];
-  const handGeom = { x0: 0, step: 30, y: 0 };
+  const handGeom = { x0: 0, step: 30, y: 0, n: 0 };
   const pileXY = { stock: { x: 0, y: 0 }, discard: { x: 0, y: 0 } };
   const meldRects = new Map<number, { x: number; y: number; w: number; h: number }>();
   /** where a card dragged from a pile was let go: the drawn card starts its glide from there */
   let pendingDraw: { x: number; y: number; up: boolean; index: number } | null = null;
 
+  /** opponents' hands, drawn as small face-down fans under their names: where each fan sits */
+  const fanXY = new Map<number, { x: number; y: number }>();
   const chipXY = (seat: number): { x: number; y: number } => {
+    const f = fanXY.get(seat);
+    if (f) return f;
     const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
     const lr = layerEl.getBoundingClientRect();
     if (!chip) return { x: L.W / 2 - L.cw / 2, y: -L.ch };
@@ -272,28 +284,56 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const { cw, ch, m, W, H } = L;
     const gap = Math.round(cw * 0.25);
     const lift0 = ch * 0.3;
-    const handY0 = H - ch - m * 0.5;
-    const pilesY = v.melds.length ? m : Math.max(m, Math.round((handY0 - lift0 - ch) * 0.4));
+    const handY0 = H - ch - m * 0.5 - ch * FAN_DROP;
+    const FAN = 0.42; // opponents' face-down hands at 42 % size
+    const fanTop = 4;
+    const baseTop = Math.round(fanTop + ch * FAN + m * 0.9);
+    const pilesY = v.melds.length ? baseTop : Math.max(baseTop, Math.round((handY0 - lift0 - ch) * 0.4));
     pileXY.stock = { x: Math.round(W / 2 - cw - gap / 2), y: pilesY };
     pileXY.discard = { x: Math.round(W / 2 + gap / 2), y: pilesY };
     const lift = ch * 0.3;
-    const handY = H - ch - m * 0.5;
+    const handY = H - ch - m * 0.5 - ch * FAN_DROP;
     const n = v.hand.length;
-    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw) / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(cw * 0.72, (W - 2 * m - cw * 1.35) / (n - 1)) : 0; // 1.35: room for the tilted end cards
     const x0 = Math.round((W - (cw + step * (n - 1))) / 2);
-    Object.assign(handGeom, { x0, step, y: handY });
+    Object.assign(handGeom, { x0, step, y: handY, n });
 
     const keep = new Set<string>();
     const myTurn = v.turn === me && v.phase !== 'ended';
     const prev = (v.turn - 1 + v.players) % v.players;
-    const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; from?: { x: number; y: number; up?: boolean }; delay?: number; sel?: boolean; cardId?: string } = {}): void => {
+    const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; rot?: number; from?: { x: number; y: number; up?: boolean }; delay?: number; sel?: boolean; cardId?: string } = {}): void => {
       keep.add(id);
       const s = extra.s ?? 1;
       const x = X - (cw * (1 - s)) / 2;
       const y = Y - (ch * (1 - s)) / 2;
-      layer.place(id, { x, y, z, up, scale: s, from: extra.from, delay: extra.delay }, extra.cardId ?? id);
+      layer.place(id, { x, y, z, up, scale: s, rot: extra.rot, from: extra.from, delay: extra.delay }, extra.cardId ?? id);
       layer.el(id)?.classList.toggle('sel', !!extra.sel);
     };
+
+    // opponents' hands: one face-down card per card they hold (backs only: the faces never reach this device)
+    const lr = layerEl.getBoundingClientRect();
+    fanXY.clear();
+    for (let seat = 0; seat < v.players; seat++) {
+      if (seat === me) continue;
+      const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
+      const r = chip?.getBoundingClientRect();
+      const cx = r ? r.left - lr.left + r.width / 2 : W / 2;
+      const count = v.handCounts[seat];
+      const vw = cw * FAN;
+      const span = Math.min(Math.max(r?.width ?? 90, 90) - vw, count * vw * 0.3);
+      const stepF = count > 1 ? span / (count - 1) : 0;
+      fanXY.set(seat, { x: cx - cw / 2, y: fanTop + (ch * FAN) / 2 - ch / 2 });
+      for (let k = 0; k < count; k++) {
+        const t = count > 1 ? k / (count - 1) - 0.5 : 0;
+        const id = `opp-${seat}-${k}`;
+        const isNew = !layer.has(id);
+        put(id, cx - vw / 2 + (k - (count - 1) / 2) * stepF, fanTop + Math.abs(t) * 6, 40 + k, false, {
+          s: FAN, rot: t * Math.min(26, count * 3), cardId: '',
+          // a card that just arrived in an opponent's hand flies in from the draw pile
+          from: isNew && !fresh ? { x: pileXY.stock.x, y: pileXY.stock.y, up: false } : undefined
+        });
+      }
+    }
 
     // stock pile (face-down; contents unknown to the client by design)
     const stockLayers = Math.min(3, v.stockCount);
@@ -350,7 +390,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
         if (fresh) delay = i * 70;
       }
       const sel = selected.has(id);
-      put(id, x0 + i * step, handY - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, cardId: byId.get(id)!.id });
+      const fp = fanAt(i, n, ch);
+      put(id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 1000 + i, true, { from, delay, sel, rot: fp.rot, cardId: byId.get(id)!.id });
     });
     layer.prune(keep);
     pendingDraw = null;
@@ -435,8 +476,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       if (won) s.rummy.roundsWon++;
       if (v.matchWinner === me) s.rummy.matchesWon++;
     });
+    if (v.winner !== null && !won) sfx.boo();
     if (won) {
       sfx.win();
+      sfx.cheer();
       celebrate(root);
       jester.say('Rummy! And not a speculoos crumb out of place.', true);
     } else if (v.winner !== null) {
@@ -459,6 +502,12 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     if (ctl.isHost) try { localStorage.removeItem(SAVE); } catch { /* ignore */ }
   }
 
+  async function invite(link: string, code: string): Promise<void> {
+    const text = `Join my Belgica Rummy table — code ${code}`;
+    try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url: link }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(`${text}\n${link}`); banner.textContent = 'Invite copied'; } catch { /* ignore */ }
+  }
+
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
     root.querySelector('.lobby')?.remove();
     const seats = lob?.seats ?? [];
@@ -467,12 +516,16 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       h('div', { class: 'panel' },
         h('div', { class: 'eyebrow' }, 'Family table'),
         h('div', { class: 'room' }, lob?.room ?? room),
-        h('p', { class: 'muted' }, ctl.isHost ? 'Others join with this code (Menu → Join a table).' : 'Waiting for the host to deal…'),
+        h('p', { class: 'muted' }, ctl.isHost ? 'Friends open the game, tap Join a family table and type this code — or you send them the invite.' : 'Waiting for the host to deal…'),
         ...seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'waiting…' : s.kind === 'ai' ? 'Computer' : 'Ready'))),
-        h('p', { class: 'note' }, 'Prototype note: this connects browser tabs on the same device. Phone-to-phone play over the internet is the next milestone (needs your approval for a Supabase Realtime project).'),
-        ctl.isHost ? h('p', { class: 'note' }, link) : null,
+        relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet — this reconnects by itself.')
+          : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
+          : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'No table with this code yet. Check the code, and that the host still has the table screen open.')
+          : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null,
+        ctl.isHost ? h('p', { class: 'note' }, 'Keep this screen open on the host\'s phone: it runs the table for everyone.') : null,
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Cancel'),
+          ctl.isHost ? h('button', { class: 'btn', onclick: () => invite(link, lob?.room ?? room) }, 'Invite') : null,
           ctl.isHost ? h('button', { class: 'btn primary', onclick: () => ctl.start() }, 'Deal (fill empty seats with computer)') : null)));
     root.append(el);
   }
@@ -540,7 +593,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
         handOrder.splice(cur, 1);
         handOrder.splice(idx, 0, drag.id);
         handOrder.forEach((id, i) => {
-          if (id !== drag!.id) layer.place(id, { x: handGeom.x0 + i * handGeom.step, y: handGeom.y - (selected.has(id) ? L.ch * 0.3 : 0), z: 1000 + i, up: true });
+          if (id !== drag!.id) layer.place(id, { x: handGeom.x0 + i * handGeom.step, y: handGeom.y + fanAt(i, handGeom.n, L.ch).dy - (selected.has(id) ? L.ch * 0.3 : 0), z: 1000 + i, up: true, rot: fanAt(i, handGeom.n, L.ch).rot });
         });
       }
     }
@@ -607,7 +660,26 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     layout();
     render();
   });
+  preloadCrowd();
   const offSettings = onSettings((s) => layer.setSkin(s.deck, s.back));
+
+  // ---------- phone-to-phone upkeep ----------
+  let wake: { release(): Promise<void> } | null = null;
+  const keepAwake = async (): Promise<void> => {
+    try { wake = await (navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* not supported */ }
+  };
+  const onVisible = (): void => {
+    if (document.visibilityState !== 'visible') return;
+    if (params.share || params.mode === 'remote') void keepAwake(); // iOS drops the lock when the app is backgrounded
+    rejoin?.(); // iOS suspends sockets in the background: ask the host for the current view
+  };
+  if (params.share || params.mode === 'remote') { void keepAwake(); document.addEventListener('visibilitychange', onVisible); }
+  let wasOffline = false;
+  relays.forEach((r) => { r.onStatus = (st) => { if (st === 'offline') wasOffline = true; else if (st === 'online' && wasOffline) { wasOffline = false; rejoin?.(); } render(); }; });
+  let waitedLong = false;
+  if (params.mode === 'remote') setTimeout(() => { waitedLong = true; if (ctl.lobby() && !ctl.view()) render(); }, 9000);
+  const relayState = (): RelayStatus | null => (relays.length ? (relays.some((r) => r.status === 'offline') ? 'offline' : relays.every((r) => r.status === 'online') ? 'online' : 'connecting') : null);
+
   requestAnimationFrame(() => {
     layout();
     ro.observe(board);
@@ -619,6 +691,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     destroy() {
       offChange();
       offSettings();
+      document.removeEventListener('visibilitychange', onVisible);
+      void wake?.release();
       ro.disconnect();
       ctl.destroy();
       jester.destroy();

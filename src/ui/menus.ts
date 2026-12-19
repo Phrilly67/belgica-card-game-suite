@@ -4,6 +4,7 @@ import { backUrl, faceUrl, getDeck, listDecks, preloadDeck } from '../decks/regi
 import { Screen, h } from './dom';
 import { Environment, listEnvironments } from './env';
 import { Nav } from './nav';
+import { hasSavedGin } from './gin';
 import { hasSavedRummy } from './rummy';
 import { Settings, onSettings, settings, update } from './settings';
 import { getStats } from './stats';
@@ -54,9 +55,10 @@ export function mountGames(nav: Nav): Screen {
     h('div', { class: 'scroll', style: 'flex:1' },
       h('div', { class: 'grid' },
         live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike')),
-        live('Rummy', 'Melds, runs and lay-offs for 2–4. Computer opponents with personalities.', 'Play', () => nav.go('rummy-setup')),
+        live('Rummy', 'Rummy for 2–4 (play to 500 if you like) or Gin Rummy for two. Play the computer, or family on their phones.', 'Play', () => nav.go('rummy-setup')),
+        hasSavedGin() ? live('Resume Gin Rummy', 'Pick up your unfinished hand.', 'Continue', () => nav.go('gin', { resume: true })) : null,
         hasSavedRummy() ? live('Resume Rummy', 'Pick up your unfinished round.', 'Continue', () => nav.go('rummy', { resume: true })) : null,
-        soon('Rummy 500', '2–4 players'), soon('Hearts', '4 players'), soon('Spider', 'Single player'),
+        soon('Hearts', '4 players'), soon('Spider', 'Single player'),
         soon('FreeCell', 'Single player'), soon('Contract Bridge', '4 players'), soon('Colour-match', 'Original shedding game')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
@@ -71,14 +73,28 @@ export function mountRummySetup(nav: Nav): Screen {
   let players = 3;
   let target = 100;
   let share = false;
+  let variant: 'rummy' | 'gin' = 'rummy';
+  let ginOpp = 'tante-martine';
   const opp: string[] = ['oom-gaston', 'madame-eloise', 'tante-martine'];
   const body = h('div', { class: 'page scroll' });
   const seg = (vals: number[], cur: number, set: (n: number) => void, fmt = (n: number) => String(n)) =>
     h('div', { class: 'seg' }, ...vals.map((v) => h('button', { class: v === cur ? 'on' : '', onclick: () => { set(v); draw(); } }, fmt(v))));
   const draw = (): void => {
+    const variantRow = h('div', { class: 'field' }, h('div', {}, 'Game', h('small', {}, variant === 'gin' ? 'Two players. Knock when your leftover cards add up to 10 or less.' : 'Melds, runs and lay-offs for 2–4 players.')),
+      h('div', { class: 'seg' }, ...(['rummy', 'gin'] as const).map((k) => h('button', { class: k === variant ? 'on' : '', onclick: () => { variant = k; draw(); } }, k === 'rummy' ? 'Rummy' : 'Gin Rummy'))));
+    if (variant === 'gin') {
+      body.replaceChildren(variantRow,
+        h('div', { class: 'field' }, h('div', {}, 'Play to', h('small', {}, 'First to reach this score wins the match')), seg([50, 100, 200, 500], target, (n) => (target = n))),
+        h('div', { class: 'seatrow' }, h('div', {}, h('div', {}, 'Opponent'), h('div', { class: 'muted' }, PERSONALITIES.find((p) => p.id === ginOpp)?.blurb ?? '')),
+          h('select', { onchange: (e: Event) => { ginOpp = (e.target as HTMLSelectElement).value; draw(); } },
+            ...PERSONALITIES.map((p) => h('option', { value: p.id, selected: ginOpp === p.id }, `${p.name} · ${p.level}`)))),
+        h('div', { class: 'stack', style: 'margin:22px auto 0' }, h('button', { class: 'btn primary big', onclick: () => nav.go('gin', { opp: ginOpp, target }) }, 'Deal the cards')));
+      return;
+    }
     body.replaceChildren(
+      variantRow,
       h('div', { class: 'field' }, h('div', {}, 'Players'), seg([2, 3, 4], players, (n) => (players = n))),
-      h('div', { class: 'field' }, h('div', {}, 'Play to', h('small', {}, 'First to reach this score wins the match')), seg([50, 100, 200], target, (n) => (target = n))),
+      h('div', { class: 'field' }, h('div', {}, 'Play to', h('small', {}, 'First to reach this score wins the match')), seg([50, 100, 200, 500], target, (n) => (target = n))),
       ...Array.from({ length: players - 1 }, (_, i) =>
         h('div', { class: 'seatrow' },
           h('div', {}, h('div', {}, `Seat ${i + 2}`), h('div', { class: 'muted' }, share && opp[i] === 'open' ? 'A family member joins' : PERSONALITIES.find((p) => p.id === opp[i])?.blurb ?? '')),
@@ -88,8 +104,8 @@ export function mountRummySetup(nav: Nav): Screen {
               ...PERSONALITIES.map((p) => h('option', { value: p.id, selected: opp[i] === p.id }, `${p.name} · ${p.level}`)));
             return sel;
           })())),
-      h('div', { class: 'field' }, h('div', {}, 'Family table', h('small', {}, 'Open seats for other people (browser tabs on this device in the prototype)')),
-        h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: share, onchange: (e: Event) => { share = (e.target as HTMLInputElement).checked; if (!share) opp.forEach((o, i) => { if (o === 'open') opp[i] = 'oom-gaston'; }); else opp[0] = 'open'; draw(); } }), h('i'))),
+      h('div', { class: 'field' }, h('div', {}, 'Play with family on their phones', h('small', {}, 'Seats stay open for people to join with a code. Empty seats are filled by the computer.')),
+        h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: share, onchange: (e: Event) => { share = (e.target as HTMLInputElement).checked; if (!share) opp.forEach((o, i) => { if (o === 'open') opp[i] = 'oom-gaston'; }); else opp.forEach((_, i) => { opp[i] = 'open'; }); draw(); } }), h('i'))),
       h('div', { class: 'stack', style: 'margin:22px auto 0' },
         h('button', { class: 'btn primary big', onclick: () => nav.go('rummy', { mode: 'local', players, target, share, opponents: opp.slice(0, players - 1).map((o) => (o === 'open' ? '' : o)) }) }, share ? 'Open the table' : 'Deal the cards')));
   };
@@ -105,7 +121,7 @@ export function mountJoin(nav: Nav, prefill = ''): Screen {
   root.append(header(nav, 'Join a table'), h('div', { class: 'center' },
     h('p', { class: 'muted' }, 'Enter the four-letter code from the host’s screen.'), code, name,
     h('button', { class: 'btn primary big', onclick: () => { const c = code.value.trim().toUpperCase(); if (c.length === 4) nav.go('rummy', { mode: 'remote', room: c, name: name.value.trim() || 'Guest' }); } }, 'Join'),
-    h('p', { class: 'note' }, 'Prototype: works between browser tabs on the same device. Cross-device play arrives with the Realtime milestone.')));
+    h('p', { class: 'note' }, 'Ask the host for the code, or open the invite link they send you.')));
   return { el: root, destroy: () => env.destroy() };
 }
 

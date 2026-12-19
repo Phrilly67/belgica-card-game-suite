@@ -1,6 +1,7 @@
 export interface Stats {
   klondike: { played: number; won: number; bestScore: number; bestTime: number };
   rummy: { rounds: number; roundsWon: number; matchesWon: number };
+  gin?: { hands: number; handsWon: number; matchesWon: number };
 }
 const KEY = 'bc.stats.v1';
 const blank = (): Stats => ({
