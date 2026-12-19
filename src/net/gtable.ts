@@ -1,6 +1,6 @@
 // Any seated game over the family table: one device (the host) owns the state, every seat only ever receives its own view.
 // Seats and channels are inherited from the family-table lobby (TableHost.handoff / TableClient.detach).
-// A game plugs in through a GameAdapter, so Trumps, Gin, Colour Rush and Bridge share all of the networking.
+// A game plugs in through a GameAdapter, so Trumps, Gin, UNO and Bridge share all of the networking.
 import { randomSeed } from '../core/cards';
 import type { HostSetup } from './htable';
 import type { Look, Seat } from './table';
