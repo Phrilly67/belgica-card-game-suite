@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.7 — Belgian-flag app icon
+- Home-screen icon: the card fan now sits on the Belgian flag (black, yellow, red). App name everywhere is **Belgica Cards** (short name too).
+
 ## 0.8.6 — Reduce motion off for everyone
 - Reduce motion no longer follows the phone's accessibility setting: it is off for new installs, and switched off once for existing players. It can still be turned on in Settings.
 
