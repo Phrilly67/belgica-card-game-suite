@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RState, applyAction, chooseAction, matchWinner, newRound, nextRound, viewFor } from './engine';
+import { RState, applyAction, canPlay, chooseAction, matchWinner, newRound, nextRound, viewFor } from './engine';
 
 function playOut(s0: RState, level: 'easy' | 'normal' | 'hard'): RState {
   let s = s0;
@@ -46,5 +46,23 @@ describe('colour rush', () => {
     expect(late.ok && late.state.hands[0].length).toBe(3);
     expect(late.ok && late.state.owes).toBeNull();
     expect(applyAction(a.state, 1, { t: 'uno' }).ok).toBe(false); // only the player with one card can call
+  });
+});
+
+describe('seven', () => {
+  it('next player draws 2 and misses a turn; nobody is ever forced to answer with a 7', () => {
+    const s = newRound(3, 3);
+    s.turn = 0; s.colour = 'S'; s.dir = 1;
+    s.hands[0] = [{ id: '7S', suit: 'S', rank: 7 }, { id: '4D', suit: 'D', rank: 4 }];
+    s.hands[1] = [{ id: '2C', suit: 'C', rank: 2 }];
+    const before = s.hands[1].length;
+    const r = applyAction(s, 0, { t: 'play', id: '7S', bel: true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.hands[1].length).toBe(before + 2);
+    expect(r.state.turn).toBe(2);
+    expect(r.state.pending).toBe(0);
+    // a Queen of spades can now follow the 7 of spades
+    expect(canPlay({ top: { id: '7S', suit: 'S', rank: 7 }, colour: 'S', pending: 0 }, { id: '12S', suit: 'S', rank: 12 })).toBe(true);
   });
 });

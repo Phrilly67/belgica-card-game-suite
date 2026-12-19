@@ -31,6 +31,6 @@ export const RULES: Record<string, RuleSet> = {
   },
   rush: {
     title: 'UNO', goal: 'For 2–4 players: be first to empty your hand. Match the top card by colour (suit) or rank.',
-    points: ['Ace = wild (name a colour). 7 = next player draws 2 (and 7s can be stacked). Jack = skip. Queen = reverse. Joker = Colour Storm (name a colour; everyone else draws 1).', 'Cannot play? Draw a card, and play it if you can.', 'Down to ONE card? Press UNO! within 5 seconds of playing your second-to-last card (a countdown shows on the button). Too late, and you draw 2 as a penalty. Computer players must do it too.', 'The winner scores the points left in the others\' hands. Play to 100.']
+    points: ['Ace = wild (name a colour). 7 = next player draws 2 and misses their turn. Jack = skip. Queen = reverse. Joker = Colour Storm (name a colour; everyone else draws 1).', 'Cannot play? Draw a card, and play it if you can.', 'Down to ONE card? Press UNO! within 5 seconds of playing your second-to-last card (a countdown shows on the button). Too late, and you draw 2 as a penalty. Computer players must do it too.', 'The winner scores the points left in the others\' hands. Play to 100.']
   }
 };

@@ -1,5 +1,5 @@
 // UNO (Belgica): an original colour-matching shedding game for 2-4 players, played with a standard deck + 2 jokers.
-// Match the colour (suit) or the rank of the top card. Specials:  A = wild (name a colour) · 7 = next player draws 2 (stackable)
+// Match the colour (suit) or the rank of the top card. Specials:  A = wild (name a colour) · 7 = next player draws 2 and misses a turn
 // J = skip · Q = reverse · Joker = Colour Storm (name a colour, everyone else draws 1).  Down to ONE card? You must call "Uno!" within 5 seconds or you draw 2.
 import { Card, Suit, cardFromId, mulberry32, shuffle, standardDeck } from '../../core/cards';
 
@@ -35,7 +35,6 @@ export const viewFor = (s: RState, seat: number): RView => ({ seat, hand: s.hand
   turn: s.turn, dir: s.dir, pending: s.pending, drewThis: s.drewThis, phase: s.phase, drawCount: s.draw.length, scores: s.scores.slice(), last: s.last, owes: s.owes ?? null });
 
 export function canPlay(v: { top: Card; colour: Suit; pending: number }, c: Card): boolean {
-  if (v.pending > 0) return !isJoker(c) && c.rank === 7;
   if (isJoker(c) || c.rank === 1) return true;
   return c.suit === v.colour || c.rank === v.top.rank;
 }
@@ -96,7 +95,7 @@ export function applyAction(s: RState, seat: number, a: RAction, name = (p: numb
   n.drewThis = false;
   let msg = `${name(seat)} played ${describe(c)}`;
   let next = step(n, seat);
-  if (c.rank === 7 && !isJoker(c)) { n.pending += 2; msg += ` · next draws ${n.pending}`; }
+  if (c.rank === 7 && !isJoker(c)) { take(n, next, 2); msg += ` · ${name(next)} draws 2 and misses a turn`; next = step(n, seat, 2); }
   else if (!isJoker(c) && c.rank === 11) { next = step(n, seat, 2); msg += ' · skip'; }
   else if (!isJoker(c) && c.rank === 12) { n.dir = (n.dir * -1) as 1 | -1; next = n.n === 2 ? seat : step(n, seat); msg += ' · reverse'; }
   else if (isJoker(c)) { for (let p = 0; p < n.n; p++) if (p !== seat) take(n, p, 1); msg += ` · COLOUR STORM: ${SUIT_NAMES[n.colour]}, everyone draws 1`; }

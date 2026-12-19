@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.14
+- UNO: a 7 no longer forces the next player to stack another 7. The next player simply draws 2 and misses a turn, so you can always play the same suit or the same number.
+
 ## 0.9.13
 - Gin Rummy simplified: 7 cards, and you go out only by laying down all 7 in one go (every card matched), then discarding. No knocking with cards left over, no Big Gin, no laying off. Button is now "Go out". Winner scores the other hand's points + 25.
 
