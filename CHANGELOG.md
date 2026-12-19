@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.3 — Everyone registers a name
+- On first launch (and for existing players who have no name yet) a welcome screen asks for a name before anything else; "Guest", "Host" and "You" are not accepted. The name is used in Family online, invitations and at online tables. It can be changed in Settings → Your name.
+
 ## 0.8.2 — Guests see the table while waiting
 - Invited players now land on the real table (host's scene and deck, a deck waiting to be dealt) with a small "You are in!" sheet, instead of a full-screen "waiting for host" panel.
 - If you invited family from the Family online list, the game **deals automatically** (3-second countdown) once everyone you invited has sat down. Start game still works any time.

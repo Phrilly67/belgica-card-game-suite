@@ -98,6 +98,27 @@ void (async () => {
     document.body.append(pop);
   });
   (window as unknown as { __nav: Nav }).__nav = nav; // handy for automated tests
+  // Everyone registers a name once: it is what family see at online tables and in Family online (never "Guest").
+  const goodName = (n: string): boolean => n.trim().length >= 2 && !/^(guest|host|you)$/i.test(n.trim());
+  if (!goodName(settings().playerName)) {
+    const input = h('input', { class: 'codeinput', style: 'font-size:22px;letter-spacing:.04em;width:240px;text-transform:none', maxlength: '20', placeholder: 'Your name', autocomplete: 'given-name', autocapitalize: 'words' });
+    const err = h('p', { class: 'note', style: 'min-height:1.3em;color:#ffb4a8' });
+    const save = (): void => {
+      const n = input.value.trim().replace(/\s+/g, ' ');
+      if (!goodName(n)) { err.textContent = 'Please type your real first name (at least 2 letters).'; sfx.error(); return; }
+      update({ playerName: n });
+      gate.remove();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    const gate = h('div', { class: 'overlay name-gate', style: 'position:fixed;z-index:9500;background:rgba(5,8,18,.92)' }, h('div', { class: 'panel' },
+      h('div', { class: 'eyebrow' }, 'Welcome to Belgica Cards'),
+      h('h2', {}, 'What is your name?'),
+      h('p', { class: 'muted' }, 'Family see it when you play together online, so everyone knows who is at the table.'),
+      input, err,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary big', onclick: save }, 'Continue'))));
+    document.body.append(gate);
+    setTimeout(() => input.focus(), 300);
+  }
 })();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
