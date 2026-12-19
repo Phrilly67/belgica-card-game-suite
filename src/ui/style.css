@@ -296,3 +296,14 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 @keyframes glitterA { 0%, 100% { opacity: .1; } 50% { opacity: .85; } }
 @keyframes glitterB { 0%, 100% { opacity: .85; } 50% { opacity: .1; } }
 .lite .back.sparkle::before, .lite .back.sparkle::after, .reduce .back.sparkle::before, .reduce .back.sparkle::after { animation: none; }
+
+/* friends online + invite */
+.friends { width: min(520px, 92%); margin: 0 auto 14px; padding: 12px 14px; border: 2px solid rgba(230, 205, 138, .45); border-radius: 16px; background: rgba(10, 16, 32, .72); text-align: left; }
+.friendshead { display: flex; align-items: center; gap: 8px; font-size: 16px; color: var(--ivory); }
+.friends .muted { margin: 6px 0 0; font-size: 14px; }
+.friends .seatrow { padding: 8px 10px; }
+.friends .seatrow span { display: flex; align-items: center; gap: 8px; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; flex: none; }
+.btn.small { min-height: 40px; font-size: 14px; padding: 6px 14px; }
+.invitebtn { width: 100%; margin-top: 12px; }
+.panel .btn.small { margin-top: 8px; }

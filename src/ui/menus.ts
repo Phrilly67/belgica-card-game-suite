@@ -13,6 +13,8 @@ import { hasSavedRummy } from './rummy';
 import { Settings, onSettings, settings, update } from './settings';
 import { getStats } from './stats';
 import { sfx } from './audio';
+import { Friend, presence } from '../net/presence';
+import { onlineAvailable } from '../net/connect';
 
 const shell = (cls = ''): { root: HTMLElement; env: Environment } => {
   const root = h('section', { class: `screen ${cls}` });
@@ -46,12 +48,34 @@ export function mountHome(nav: Nav): Screen {
   return { el: root, destroy: () => env.destroy() };
 }
 
+/** Live "Friends online" card: who has the app open right now, with Join on anyone hosting an open table. */
+export function friendsPanel(nav: Nav): { el: HTMLElement; destroy: () => void } {
+  const box = h('div', { class: 'friends' });
+  const draw = (list: Friend[]): void => {
+    const others = list.filter((f) => !f.me);
+    const me = list.find((f) => f.me);
+    box.replaceChildren(
+      h('div', { class: 'friendshead' }, h('span', { class: 'dot' }), h('b', {}, `Friends online${others.length ? ` · ${others.length}` : ''}`)),
+      !settings().showOnline ? h('p', { class: 'muted' }, 'You are hidden. Turn on “Show me online” in Settings to see and be seen.')
+        : !others.length ? h('p', { class: 'muted' }, me ? 'Nobody else is online right now.' : 'Connecting…')
+        : h('div', {}, ...others.map((f) => h('div', { class: 'seatrow' },
+            h('span', {}, h('i', { class: 'dot' }), f.name),
+            f.room
+              ? h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'remote', room: f.room, name: settings().playerName.trim() || 'Guest' }) }, 'Join table')
+              : h('span', { class: 'muted' }, 'online')))));
+  };
+  draw(presence.friends());
+  const off = presence.subscribe(draw);
+  return { el: box, destroy: off };
+}
+
 export function mountGames(nav: Nav): Screen {
   const { root, env } = shell();
   const saved = (k: string): boolean => { try { return !!localStorage.getItem(k); } catch { return false; } };
   const live = (title: string, blurb: string, tag: string, go: () => void) =>
     h('button', { class: 'tile', onclick: go }, h('span', { class: 'badge live' }, tag), h('h3', {}, title), h('div', { class: 'muted' }, blurb));
   const klSaved = saved('bc.klondike.v1');
+  const friends = onlineAvailable() ? friendsPanel(nav) : null;
   root.append(
     header(nav, 'Choose a game', 'home'),
     h('div', { class: 'scroll', style: 'flex:1' },
@@ -65,12 +89,13 @@ export function mountGames(nav: Nav): Screen {
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') })),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() })),
         live('Colour Rush', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Say Bel! on your second-to-last card.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }))),
+      friends ? friends.el : null,
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
           h('button', { class: 'btn', style: 'flex:1', onclick: () => nav.go('stats') }, 'Statistics'),
           h('button', { class: 'btn', style: 'flex:1', onclick: () => nav.go('decks') }, 'Decks')))));
-  return { el: root, destroy: () => env.destroy() };
+  return { el: root, destroy: () => { friends?.destroy(); env.destroy(); } };
 }
 
 export function mountRummySetup(nav: Nav): Screen {
@@ -122,7 +147,7 @@ export function mountRummySetup(nav: Nav): Screen {
 export function mountJoin(nav: Nav, prefill = ''): Screen {
   const { root, env } = shell();
   const code = h('input', { class: 'codeinput', maxlength: '4', placeholder: 'CODE', value: prefill, autocapitalize: 'characters', autocomplete: 'off' });
-  const name = h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:220px', placeholder: 'Your name', value: 'Guest', maxlength: '20' });
+  const name = h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:220px', placeholder: 'Your name', value: settings().playerName || 'Guest', maxlength: '20' });
   root.append(header(nav, 'Join a table'), h('div', { class: 'center' },
     h('p', { class: 'muted' }, 'Enter the four-letter code from the host’s screen.'), code, name,
     h('button', { class: 'btn primary big', onclick: () => { const c = code.value.trim().toUpperCase(); if (c.length === 4) nav.go('rummy', { mode: 'remote', room: c, name: name.value.trim() || 'Guest' }); } }, 'Join'),
@@ -160,7 +185,7 @@ export function mountDecks(nav: Nav): Screen {
 export function mountSettings(nav: Nav): Screen {
   const { root, env } = shell();
   const body = h('div', { class: 'page scroll' });
-  const sw = (label: string, hint: string, key: 'reduceMotion' | 'lowPower' | 'jester' | 'bigIndex') =>
+  const sw = (label: string, hint: string, key: 'reduceMotion' | 'lowPower' | 'jester' | 'bigIndex' | 'showOnline') =>
     h('div', { class: 'field' }, h('div', {}, label, h('small', {}, hint)),
       h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: settings()[key], onchange: (e: Event) => update({ [key]: (e.target as HTMLInputElement).checked } as Partial<Settings>) }), h('i')));
   const vol = (label: string, key: 'vSfx' | 'vAmbient' | 'vMusic' | 'vCelebration') =>
@@ -172,6 +197,10 @@ export function mountSettings(nav: Nav): Screen {
     sw('Low-power mode', 'No ambient animation, lighter shadows (older phones)', 'lowPower'),
     sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
     sw('Large corner index', 'Bigger rank & suit on illustrated decks, for small screens', 'bigIndex'),
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Family & friends'),
+    h('div', { class: 'field' }, h('div', {}, 'Your name', h('small', {}, 'Shown in Friends online and at tables')),
+      h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: '20', placeholder: 'Guest', value: settings().playerName, onchange: (e: Event) => update({ playerName: (e.target as HTMLInputElement).value.trim() }) })),
+    sw('Show me online', 'Appear in other people’s Friends online list while the app is open', 'showOnline'),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Volume'),
     vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music', 'vMusic'), vol('Celebrations', 'vCelebration'),
     h('p', { class: 'note', style: 'margin:18px 0' }, 'Card sounds are synthesised in the app. Recorded shuffles, ambience and music will use the same four volume channels.'));
