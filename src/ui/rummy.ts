@@ -511,7 +511,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       if (won) s.rummy.roundsWon++;
       if (v.matchWinner === me) s.rummy.matchesWon++;
     });
-    if (v.winner !== null && !won) sfx.boo();
+    if (v.winner !== null && !won) { sfx.boo(); sfx.cheerOther(); }
     if (won) {
       sfx.win();
       sfx.cheer();

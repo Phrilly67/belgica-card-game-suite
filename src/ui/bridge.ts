@@ -197,7 +197,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
     const r = state.result!;
     const ns = r.nsPoints;
     mutateStats((s) => { s.bridge ??= { boards: 0, made: 0 }; s.bridge.boards++; if (!r.passedOut && r.contract) { const need = 6 + r.contract.level; if (r.tricks >= need) s.bridge.made++; } });
-    if (ns > 0) { sfx.win(); sfx.cheer(); celebrate(root); } else if (ns < 0) sfx.boo();
+    if (ns > 0) { sfx.win(); sfx.cheer(); celebrate(root); } else if (ns < 0) { sfx.boo(); sfx.cheerOther(); }
     const c = r.contract;
     const made = c ? r.tricks - (6 + c.level) : 0;
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },

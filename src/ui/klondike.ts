@@ -3,7 +3,7 @@ import { SUITS, SUIT_SYMBOL, randomSeed } from '../core/cards';
 import {
   KState, KlondikeGame, LegalMove, Loc, bestTapMove, canAutoComplete, hint, isWon, legalMoves, nextAutoMove, pickUp
 } from '../games/klondike/engine';
-import { sfx } from './audio';
+import { preloadCrowd, sfx } from './audio';
 import { Screen, clamp, fmtTime, h } from './dom';
 import { Environment } from './env';
 import { Jester, QUIPS, celebrate } from './fx';
@@ -463,6 +463,7 @@ export function mountKlondike(nav: Nav): Screen {
     ro.observe(board);
   });
 
+  preloadCrowd();
   return {
     el: root,
     destroy() {

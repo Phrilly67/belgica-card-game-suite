@@ -100,7 +100,7 @@ function crowdClip(name: string): Promise<AudioBuffer | null> {
   return p;
 }
 /** Plays one of the three clips of a kind at random (never the same one twice in a row). */
-async function crowd(kind: 'clap' | 'boo'): Promise<void> {
+async function crowd(kind: 'clap' | 'boo', delayMs = 0, level = 1): Promise<void> {
   const c = ensure();
   if (!c || !buses) return;
   let k = 1 + Math.floor(Math.random() * 3);
@@ -110,8 +110,8 @@ async function crowd(kind: 'clap' | 'boo'): Promise<void> {
   if (!buf) return;
   const src = c.createBufferSource();
   src.buffer = buf;
-  src.connect(buses.celebration);
-  src.start();
+  if (level < 1) { const g = c.createGain(); g.gain.value = level; src.connect(g); g.connect(buses.celebration); } else src.connect(buses.celebration);
+  src.start(c.currentTime + delayMs / 1000);
 }
 /** Warm the cache while a round is being played so the reaction is instant at the end. */
 export function preloadCrowd(): void { for (const n of ['clap-1', 'clap-2', 'clap-3', 'boo-1', 'boo-2', 'boo-3']) void crowdClip(n); }
@@ -119,6 +119,8 @@ export function preloadCrowd(): void { for (const n of ['clap-1', 'clap-2', 'cla
 export const sfx = {
   cheer: () => void crowd('clap'),
   boo: () => void crowd('boo'),
+  /** the crowd applauds whoever beat you: starts as the booing fades */
+  cheerOther: () => void crowd('clap', 1500, 0.6),
   slide: () => burst({ freq: 2400, q: 0.7, dur: 0.09, gain: 0.5 }),
   flip: () => burst({ freq: 4200, q: 1.2, dur: 0.05, gain: 0.45 }),
   place: () => {

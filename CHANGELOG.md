@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.9 — Crowd reactions for every winner
+- When someone else wins a round or match (Rummy, Gin, Colour Rush, Hearts, Bridge) you now hear the booing and then the crowd applauding the winner. Your own wins still get cheering and clapping. Klondike now preloads the crowd sounds too.
+
 ## 0.8.8 — Rummy table layout
 - Pile counters (draw pile / discard pile) moved into the bottom-left corner of the piles so they no longer cover melds.
 - Opponents now sit around the table: left, top-middle and right (one opponent: top; two: left and right), each with their face-down cards under their name.
