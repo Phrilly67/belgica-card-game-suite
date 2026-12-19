@@ -117,7 +117,7 @@ export function mountGames(nav: Nav): Screen {
   root.append(
     header(nav, 'Choose a game', 'home'),
     h('div', { class: 'scroll', style: 'flex:1' },
-      friends ? h('div', { class: 'stack', style: 'margin:0 auto 12px' }, h('button', { class: 'btn invite-friends big', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''] }) }, '👪 Play Rummy online with family')) : null,
+      friends ? h('div', { class: 'stack', style: 'margin:0 auto 12px' }, h('button', { class: 'btn invite-friends big', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''] }) }, '👪 Play online with family')) : null,
       friends ? friends.el : null,
       h('div', { class: 'grid' },
         live('Klondike', klSaved ? 'Your game is waiting.' : 'Classic solitaire. Draw 1 or 3.', klSaved ? 'Continue' : 'Play', () => nav.go('klondike'), 'klondike'),

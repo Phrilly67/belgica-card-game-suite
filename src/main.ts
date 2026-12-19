@@ -92,8 +92,8 @@ void (async () => {
     sfx.deal();
     const pop = h('div', { class: 'overlay invite-pop', style: 'z-index:9000' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, 'Invitation'),
-      h('h2', {}, `${i.from} wants to play Rummy`),
-      h('p', { class: 'muted' }, 'Tap Join to sit at their table.'),
+      h('h2', {}, `${i.from} is starting a family game`),
+      h('p', { class: 'muted' }, 'Tap Join to sit at their table. The host will choose the game.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => pop.remove() }, 'Not now'),
         h('button', { class: 'btn primary big', onclick: () => { pop.remove(); nav.go('rummy', { mode: 'remote', room: i.room, name: settings().playerName.trim() || 'Guest' }); } }, 'Join'))));
