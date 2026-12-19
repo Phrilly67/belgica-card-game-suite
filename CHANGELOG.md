@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 — Trumps, rules buttons, face-down fans
+- New game **Trumps** (draft rules, for Philip's review): you + North vs West + East; the caller (rotates) names the trump suit; follow suit, or trump in when you cannot; 7+ tricks scores; first to 10. Engine `src/games/trumps` with tests (71 total).
+- Every game card has a round (i) button in its bottom-right corner that opens the basic rules (`src/ui/rules.ts`).
+- Hearts, Trumps, Bridge and Colour Rush now show the other players' hands as face-down fans (left, top, right) so you can see how many cards each holds; piles moved clear of them. Rummy and Gin already did.
+
 ## 0.8.9 — Crowd reactions for every winner
 - When someone else wins a round or match (Rummy, Gin, Colour Rush, Hearts, Bridge) you now hear the booing and then the crowd applauding the winner. Your own wins still get cheering and clapping. Klondike now preloads the crowd sounds too.
 

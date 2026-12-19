@@ -5,6 +5,7 @@ export interface Stats {
   freecell?: { played: number; won: number };
   spider?: { played: number; won: number };
   hearts?: { rounds: number; matchesWon: number };
+  trumps?: { rounds: number; roundsWon: number; matchesWon: number };
   bridge?: { boards: number; made: number };
   rush?: { rounds: number; roundsWon: number; matchesWon: number };
 }

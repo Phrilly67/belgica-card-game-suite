@@ -11,6 +11,7 @@ import { Nav } from './nav';
 import { settings } from './settings';
 import { PILE_SCALE, renderPiles } from './piles';
 import { SpriteLayer } from './sprites';
+import { drawFan, fanHalf, fanOrigin, seatFan } from './oppfan';
 import { mutateStats } from './stats';
 
 const SAVE = 'bc.hearts.v1';
@@ -53,12 +54,12 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
   }
   const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
 
-  const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : seat === 1 ? { x: -L.cw, y: L.H * 0.3 } : seat === 2 ? { x: L.W / 2 - L.cw / 2, y: -L.ch } : { x: L.W, y: L.H * 0.3 };
-  /** where a player's won-trick pile sits (top-left of the half-size stack) */
+  const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : fanOrigin(seatFan(seat, L), L);
+  /** where a player's won-trick pile sits (top-left of the half-size stack), clear of the face-down fans */
   function pileSpot(seat: number): { x: number; y: number } {
-    const pw = L.cw * PILE_SCALE, ph = L.ch * PILE_SCALE;
-    return seat === 1 ? { x: L.m, y: L.H * 0.3 - ph / 2 } : seat === 3 ? { x: L.W - L.m - pw, y: L.H * 0.3 - ph / 2 }
-      : seat === 2 ? { x: L.W / 2 + L.cw * 1.15, y: L.m } : { x: L.W - L.m - pw, y: L.H * 0.62 };
+    const pw = L.cw * PILE_SCALE, ph = L.ch * PILE_SCALE, fh = fanHalf(L);
+    return seat === 1 ? { x: seatFan(1, L).cx - pw / 2, y: L.H * 0.3 + fh + 6 } : seat === 3 ? { x: seatFan(3, L).cx - pw / 2, y: L.H * 0.3 + fh + 6 }
+      : seat === 2 ? { x: L.W / 2 + fh + 12, y: L.m } : { x: L.W - L.m - pw, y: Math.max(L.H * 0.62, L.H * 0.3 + fh + ph + 14) };
   }
   function trickSpot(seat: number): { x: number; y: number } {
     const cx = L.W / 2 - L.cw / 2, cy = Math.max(L.ch * 0.2, L.H * 0.4 - L.ch * 0.55);
@@ -143,6 +144,8 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     const tr = show ? show.cards : v.trick;
     tr.forEach((t, k) => { const p = trickSpot(t.seat); const a = anchor(t.seat); put(t.card.id, p.x, p.y, 300 + k, true, { from: !layer.has(t.card.id) && t.seat !== 0 ? { x: a.x, y: a.y, up: false } : undefined }); layer.el(t.card.id)?.classList.remove('dim'); });
     renderPiles(layer, keep, [0, 1, 2, 3].map((s) => ({ key: String(s), ...pileSpot(s), n: Math.floor(v.taken[s].length / 4) - (show && show.winner === s ? 1 : 0), label: `${s === 0 ? 'You' : NAMES[s].split(' ').pop()} ${Math.floor(v.taken[s].length / 4) - (show && show.winner === s ? 1 : 0)}` })));
+    // the other players' hands, face down
+    for (const seat of [1, 2, 3]) drawFan(layer, keep, `opp-${seat}`, v.handCounts[seat], seatFan(seat, L), L, fresh ? { x: W / 2 - cw / 2, y: -ch } : { x: W / 2 - cw / 2, y: -ch }, fresh ? 30 : 0);
     layer.prune(keep);
 
     if (v.phase === 'pass') { banner.className = 'banner me'; banner.textContent = `Pick 3 cards to pass ${DIR[v.passDir]} (${selected.length}/3)`; }

@@ -14,6 +14,7 @@ import { Nav } from './nav';
 import { PILE_SCALE, renderPiles } from './piles';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
+import { drawFan, fanHalf, fanOrigin, seatFan } from './oppfan';
 import { mutateStats } from './stats';
 
 const SAVE = 'bc.bridge.v1';
@@ -55,11 +56,11 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
   }
   const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
   const me = (): number[] => humanSeats(state);
-  const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : seat === 1 ? { x: -L.cw, y: L.H * 0.4 } : seat === 2 ? { x: L.W / 2 - L.cw / 2, y: -L.ch } : { x: L.W, y: L.H * 0.4 };
+  const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : fanOrigin(seatFan(seat, L), L);
   /** won tricks are kept per side: N-S pile beside you, E-W pile beside West */
   function pileSpot(side: number): { x: number; y: number } {
     const pw = L.cw * PILE_SCALE, ph = L.ch * PILE_SCALE;
-    return side === 0 ? { x: L.W - L.m - pw, y: L.H * 0.66 } : { x: L.m, y: L.H * 0.4 - ph / 2 };
+    return side === 0 ? { x: L.W - L.m - pw, y: Math.max(L.H * 0.66, L.H * 0.3 + fanHalf(L) + ph + 14) } : { x: seatFan(1, L).cx - pw / 2, y: L.H * 0.3 + fanHalf(L) + 6 };
   }
   function spot(seat: number): { x: number; y: number } {
     const cx = L.W / 2 - L.cw / 2, cy = L.H * 0.43 - L.ch * 0.5;
@@ -170,6 +171,8 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
         const el = layer.el(card.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!legalNow && turnSeat === topSeat && hs.includes(topSeat) && !legalNow.has(card.id));
       });
     }
+    // the hidden hands, face down (the visible hand or dummy is the face-up row above)
+    for (const seat of [1, 2, 3]) if (!canSee(seat)) drawFan(layer, keep, `opp-${seat}`, state.hands[seat].length, seatFan(seat, L), L, { x: W / 2 - cw / 2, y: -ch }, fresh ? 30 : 0);
     // trick
     const tr = show ? show.cards : state.trick;
     tr.forEach((t, k) => { const p = spot(t.seat), a = anchor(t.seat); put(t.card.id, p.x, p.y, 300 + k, true, { from: !layer.has(t.card.id) && !canSee(t.seat) ? { x: a.x, y: a.y, up: false } : undefined }); layer.el(t.card.id)?.classList.remove('dim'); });
