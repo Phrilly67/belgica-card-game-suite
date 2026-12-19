@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.8 — Rummy table layout
+- Pile counters (draw pile / discard pile) moved into the bottom-left corner of the piles so they no longer cover melds.
+- Opponents now sit around the table: left, top-middle and right (one opponent: top; two: left and right), each with their face-down cards under their name.
+
 ## 0.8.7 — Belgian-flag app icon
 - Home-screen icon: the card fan now sits on the Belgian flag (black, yellow, red). App name everywhere is **Belgica Cards** (short name too).
 

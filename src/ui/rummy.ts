@@ -158,7 +158,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   const oppsEl = h('div', { class: 'opps' });
   const banner = h('div', { class: 'banner' });
   const layerEl = h('div', { class: 'layer' });
-  const board = h('div', { class: 'board' }, layerEl);
+  const board = h('div', { class: 'board' }, layerEl, oppsEl);
   const sortBtn = h('button', { class: 'btn', onclick: () => sortHand() }, '⇅ Sort');
   const meldBtn = h('button', { class: 'btn primary', onclick: () => doMeld() }, 'Meld');
   const discardBtn = h('button', { class: 'btn', onclick: () => doDiscard() }, 'Discard');
@@ -170,7 +170,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       h('div', { class: 'grow' }, h('div', { class: 'stats' }, roundEl)),
       h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪')
     ),
-    oppsEl, banner, board,
+    banner, board,
     h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)
   );
 
@@ -298,8 +298,29 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const lift0 = ch * 0.3;
     const handY0 = H - ch - m * 0.5 - ch * FAN_DROP;
     const FAN = 0.42; // opponents' face-down hands at 42 % size
-    const fanTop = 4;
-    const baseTop = Math.round(fanTop + ch * FAN + m * 0.9);
+    // seats around the table: left, top-middle, right (one opponent sits at the top, two on the sides)
+    const oppSeats: number[] = [];
+    for (let k = 1; k < v.players; k++) oppSeats.push((me + k) % v.players);
+    const slotNames = oppSeats.length === 1 ? ['top'] : oppSeats.length === 2 ? ['left', 'right'] : ['left', 'top', 'right'];
+    const chipW = oppSeats.length === 1 ? 130 : Math.max(80, Math.min(98, Math.round(W / 2 - cw - gap / 2) - m * 2));
+    const chips = oppSeats.map((seat) => oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`)!);
+    chips.forEach((c) => { c.style.width = `${chipW}px`; });
+    const chipH = Math.max(...chips.map((c) => c.offsetHeight), 44);
+    const blockH = Math.round(chipH + 3 + ch * FAN + 4);
+    const hasTop = slotNames.includes('top');
+    const hasSides = slotNames.some((s) => s !== 'top');
+    const rowY = hasTop ? Math.round(2 + blockH + m * 0.5) : 2;
+    const fanTops = new Map<number, number>();
+    oppSeats.forEach((seat, i) => {
+      const slotName = slotNames[i];
+      const x = slotName === 'left' ? m : slotName === 'right' ? W - m - chipW : Math.round((W - chipW) / 2);
+      const y = slotName === 'top' ? 2 : rowY;
+      chips[i].style.left = `${x}px`;
+      chips[i].style.top = `${y}px`;
+      fanTops.set(seat, y + chipH + 3);
+    });
+    const baseTop = hasTop && !hasSides ? rowY : hasTop ? rowY : 2;
+    const sideBottom = hasSides ? rowY + blockH : 0;
     const pilesY = v.melds.length ? baseTop : Math.max(baseTop, Math.round((handY0 - lift0 - ch) * 0.4));
     pileXY.stock = { x: Math.round(W / 2 - cw - gap / 2), y: pilesY };
     pileXY.discard = { x: Math.round(W / 2 + gap / 2), y: pilesY };
@@ -330,6 +351,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
       const r = chip?.getBoundingClientRect();
       const cx = r ? r.left - lr.left + r.width / 2 : W / 2;
+      const fanTop = fanTops.get(seat) ?? 4;
       const count = v.handCounts[seat];
       const vw = cw * FAN;
       const span = Math.min(Math.max(r?.width ?? 90, 90) - vw, count * vw * 0.3);
@@ -360,7 +382,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     });
 
     // melds: compact groups under the piles
-    const areaTop = pilesY + ch + m * 1.2;
+    const areaTop = Math.max(pilesY + ch, sideBottom) + m * 1.2;
     const areaBottom = handY - lift - m;
     let s = 0.62;
     let layout2: { id: number; x: number; y: number; w: number; cards: Card[] }[] = [];
@@ -429,10 +451,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       const c = h('div', { class: 'counter' }, t);
       c.style.left = `${x}px`;
       c.style.top = `${y}px`;
+      c.style.transform = 'none';
       layerEl.append(c);
     };
-    counter(pileXY.stock.x + cw / 2, pileXY.stock.y + ch + 3, `${v.stockCount}`);
-    counter(pileXY.discard.x + cw / 2, pileXY.discard.y + ch + 3, `${v.discard.length}`);
+    counter(pileXY.stock.x + 4, pileXY.stock.y + ch - 21, `${v.stockCount}`);
+    counter(pileXY.discard.x + 4 - Math.min(3, v.discard.length - 1) * 3, pileXY.discard.y + ch - 21, `${v.discard.length}`);
 
     // lay-off targets (glow when exactly one selected card fits)
     const one = selected.size === 1 && myTurn && v.phase === 'play' ? byId.get([...selected][0]) : undefined;
