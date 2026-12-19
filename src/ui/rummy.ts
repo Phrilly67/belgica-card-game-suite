@@ -170,7 +170,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   /** where a card dragged from a pile was let go: the drawn card starts its glide from there */
   let pendingDraw: { x: number; y: number; up: boolean; index: number } | null = null;
 
+  /** opponents' hands, drawn as small face-down fans under their names: where each fan sits */
+  const fanXY = new Map<number, { x: number; y: number }>();
   const chipXY = (seat: number): { x: number; y: number } => {
+    const f = fanXY.get(seat);
+    if (f) return f;
     const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
     const lr = layerEl.getBoundingClientRect();
     if (!chip) return { x: L.W / 2 - L.cw / 2, y: -L.ch };
@@ -273,7 +277,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const gap = Math.round(cw * 0.25);
     const lift0 = ch * 0.3;
     const handY0 = H - ch - m * 0.5;
-    const pilesY = v.melds.length ? m : Math.max(m, Math.round((handY0 - lift0 - ch) * 0.4));
+    const FAN = 0.42; // opponents' face-down hands at 42 % size
+    const fanTop = 4;
+    const baseTop = Math.round(fanTop + ch * FAN + m * 0.9);
+    const pilesY = v.melds.length ? baseTop : Math.max(baseTop, Math.round((handY0 - lift0 - ch) * 0.4));
     pileXY.stock = { x: Math.round(W / 2 - cw - gap / 2), y: pilesY };
     pileXY.discard = { x: Math.round(W / 2 + gap / 2), y: pilesY };
     const lift = ch * 0.3;
@@ -286,14 +293,39 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const keep = new Set<string>();
     const myTurn = v.turn === me && v.phase !== 'ended';
     const prev = (v.turn - 1 + v.players) % v.players;
-    const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; from?: { x: number; y: number; up?: boolean }; delay?: number; sel?: boolean; cardId?: string } = {}): void => {
+    const put = (id: string, X: number, Y: number, z: number, up: boolean, extra: { s?: number; rot?: number; from?: { x: number; y: number; up?: boolean }; delay?: number; sel?: boolean; cardId?: string } = {}): void => {
       keep.add(id);
       const s = extra.s ?? 1;
       const x = X - (cw * (1 - s)) / 2;
       const y = Y - (ch * (1 - s)) / 2;
-      layer.place(id, { x, y, z, up, scale: s, from: extra.from, delay: extra.delay }, extra.cardId ?? id);
+      layer.place(id, { x, y, z, up, scale: s, rot: extra.rot, from: extra.from, delay: extra.delay }, extra.cardId ?? id);
       layer.el(id)?.classList.toggle('sel', !!extra.sel);
     };
+
+    // opponents' hands: one face-down card per card they hold (backs only: the faces never reach this device)
+    const lr = layerEl.getBoundingClientRect();
+    fanXY.clear();
+    for (let seat = 0; seat < v.players; seat++) {
+      if (seat === me) continue;
+      const chip = oppsEl.querySelector<HTMLElement>(`[data-seat="${seat}"]`);
+      const r = chip?.getBoundingClientRect();
+      const cx = r ? r.left - lr.left + r.width / 2 : W / 2;
+      const count = v.handCounts[seat];
+      const vw = cw * FAN;
+      const span = Math.min(Math.max(r?.width ?? 90, 90) - vw, count * vw * 0.3);
+      const stepF = count > 1 ? span / (count - 1) : 0;
+      fanXY.set(seat, { x: cx - cw / 2, y: fanTop + (ch * FAN) / 2 - ch / 2 });
+      for (let k = 0; k < count; k++) {
+        const t = count > 1 ? k / (count - 1) - 0.5 : 0;
+        const id = `opp-${seat}-${k}`;
+        const isNew = !layer.has(id);
+        put(id, cx - vw / 2 + (k - (count - 1) / 2) * stepF, fanTop + Math.abs(t) * 6, 40 + k, false, {
+          s: FAN, rot: t * Math.min(26, count * 3), cardId: '',
+          // a card that just arrived in an opponent's hand flies in from the draw pile
+          from: isNew && !fresh ? { x: pileXY.stock.x, y: pileXY.stock.y, up: false } : undefined
+        });
+      }
+    }
 
     // stock pile (face-down; contents unknown to the client by design)
     const stockLayers = Math.min(3, v.stockCount);
