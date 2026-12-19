@@ -94,7 +94,8 @@ export interface RummyParams {
 /** games that can be played online with family (more are added as they get multiplayer) */
 const MP_GAMES = [
   { id: 'rummy-100', name: 'Rummy', detail: 'first to 100', target: 100 },
-  { id: 'rummy-500', name: 'Rummy 500', detail: 'first to 500', target: 500 }
+  { id: 'rummy-500', name: 'Rummy 500', detail: 'first to 500', target: 500 },
+  { id: 'hearts', name: 'Hearts', detail: '4 players · first to 100', target: 100, seats: 4 }
 ];
 
 export function hasSavedRummy(): boolean {
@@ -130,6 +131,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       const lk = client.look; // the host's deck, card back and scene
       if (lk && listDecks().some((d) => d.id === lk.deck)) { preloadDeck(lk.deck); setLookOverride(lk); }
       if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
+    });
+    let handed = false;
+    client.onChange(() => { // the host chose another game: move this seat over to it
+      if (!handed && client.started && client.game?.id === 'hearts' && client.seat >= 0) { handed = true; nav.go('hearts', { online: { guest: client.detach() } }); }
     });
     const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
     join();
@@ -559,6 +564,14 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     await copyInvite(link, code);
   }
 
+  /** the host presses Start: Rummy deals here; another game takes over the seats and channels of this table */
+  function startChosen(): void {
+    presence.hosting(undefined);
+    const g = ctl.lobby()?.game;
+    if (g?.id === 'hearts' && hostRef) { nav.go('hearts', { online: { host: hostRef.handoff() } }); return; }
+    ctl.start();
+  }
+
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
     root.querySelector('.lobby')?.remove();
     if (!L.W) layout();
@@ -581,10 +594,10 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
           ...seatRows, status,
           friendsBox ? friendsBox.el : null,
           h('h3', { style: 'margin:14px 0 6px;font:700 16px var(--serif);color:var(--gold)' }, 'Choose the game'),
-          h('div', { class: 'gamechoice' }, ...MP_GAMES.map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
+          h('div', { class: 'gamechoice' }, ...MP_GAMES.filter((g) => !('seats' in g) || seats.length === g.seats).map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
             h('b', {}, g.name), h('span', {}, g.detail)))),
           h('p', { class: 'note' }, 'Only games that can be played online are listed. Everyone sees the game you pick.'),
-          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => { presence.hosting(undefined); ctl.start(); } }, chosen ? `Start ${chosen.name}` : 'Choose a game to start'); b.toggleAttribute('disabled', !chosen); return b; })(),
+          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => startChosen() }, chosen ? `Start ${chosen.name}` : 'Choose a game to start'); b.toggleAttribute('disabled', !chosen); return b; })(),
           h('p', { class: 'note' }, 'Empty seats are played by the computer. Nothing is dealt until you press Start.'),
           h('div', { class: 'row' },
             h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite by message'),

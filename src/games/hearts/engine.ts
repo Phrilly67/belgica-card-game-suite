@@ -54,6 +54,13 @@ export function legalPlays(v: { hand: Card[]; trick: Trick[]; tricksDone: number
   return hand.slice();
 }
 
+/** Why a card may not be played right now (null if it may): used by remote seats, which cannot run the engine on hidden hands. */
+export function illegalReason(v: { hand: Card[]; trick: Trick[]; tricksDone: number; broken: boolean }, card: Card): string | null {
+  if (legalPlays(v).some((c) => c.id === card.id)) return null;
+  if (!v.trick.length) return v.tricksDone === 0 ? 'The 2 of clubs leads the first trick' : 'Hearts have not been broken yet';
+  return v.trick[0].card.suit !== card.suit && v.hand.some((c) => c.suit === v.trick[0].card.suit) ? 'You must follow suit' : 'No hearts or the Queen of spades on the first trick';
+}
+
 export function applyPass(s: HState, seat: number, ids: string[]): HResult {
   if (s.phase !== 'pass') return { ok: false, error: 'Not passing now' };
   if (s.passed[seat]) return { ok: false, error: 'Already passed' };
