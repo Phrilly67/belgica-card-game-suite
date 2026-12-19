@@ -55,15 +55,27 @@ let current: Settings = (() => {
 })();
 const subs = new Set<(s: Settings) => void>();
 
-export const settings = (): Settings => current;
+/** A table's look (deck, back, scene) pushed by an online host: applied on top of the guest's own settings, never saved. */
+export type Look = Pick<Settings, 'deck' | 'back' | 'env'>;
+let lookOverride: Look | null = null;
+let effective: Settings = current;
+const recompute = (): void => { effective = lookOverride ? { ...current, ...lookOverride } : current; };
+export const settings = (): Settings => effective;
+/** The player's own choice, ignoring any table override (what a host advertises). */
+export const ownLook = (): Look => ({ deck: current.deck, back: current.back, env: current.env });
+export function setLookOverride(look: Look | null): void {
+  if (JSON.stringify(look) === JSON.stringify(lookOverride)) return;
+  lookOverride = look; recompute(); subs.forEach((f) => f(effective));
+}
 export function update(patch: Partial<Settings>): void {
   current = { ...current, ...patch };
+  recompute();
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch {
     /* private mode */
   }
-  subs.forEach((f) => f(current));
+  subs.forEach((f) => f(effective));
 }
 export function onSettings(fn: (s: Settings) => void): () => void {
   subs.add(fn);

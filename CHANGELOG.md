@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.7 — Guests see the host's table
+- Online Rummy: the host's deck, card back and background scene are sent to every guest, so everyone sees the same table. Guests' own settings are untouched and return when they leave; if the host changes deck or scene mid-game, guests follow.
+
 ## 0.7.6 — Invite friends
 - Green **Invite friends** button at the bottom of the main screen: opens the phone's share sheet with a link to the game (copies the link where sharing isn't available).
 
