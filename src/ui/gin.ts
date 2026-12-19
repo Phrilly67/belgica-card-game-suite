@@ -3,7 +3,7 @@
 import { Card, RANK_LABEL, SUIT_SYMBOL, isRed } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import {
-  GinAction, GinState, GinView, HAND_SIZE, KNOCK_MAX, analyze, applyAction, chooseAction, deadwoodOf, newHand, nextHand, viewFor
+  GinAction, GinState, GinView, KNOCK_MAX, analyze, applyAction, chooseAction, deadwoodOf, newHand, nextHand, viewFor
 } from '../games/gin/engine';
 import { randomSeed } from '../core/cards';
 import { preloadCrowd, sfx } from './audio';
@@ -45,14 +45,13 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   const layer = new SpriteLayer(layerEl);
   const info = h('span', {});
   const discardBtn = h('button', { class: 'btn', onclick: () => doDiscard() }, 'Discard');
-  const knockBtn = h('button', { class: 'btn primary', onclick: () => doKnock() }, 'Knock');
-  const bigBtn = h('button', { class: 'btn primary', onclick: () => run({ t: 'bigGin' }) }, 'Big Gin!');
+  const knockBtn = h('button', { class: 'btn primary', onclick: () => doKnock() }, 'Go out');
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, gameTitle('Gin Rummy'), h('div', { class: 'stats' }, info)), rulesButton('rummy'), exitButton(nav, SAVE)),
     oppEl, banner, board,
-    h('div', { class: 'toolbar' }, discardBtn, knockBtn, bigBtn));
+    h('div', { class: 'toolbar' }, discardBtn, knockBtn));
 
   let L = { cw: 64, ch: 90, m: 8, W: 360, H: 500 };
   const selected = { id: '' };
@@ -98,7 +97,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     if (run({ t: 'discard', id: selected.id })) sfx.place();
   };
   const doKnock = (): void => {
-    if (!selected.id) return say('Pick the card to put down, then Knock', true);
+    if (!selected.id) return say('Pick the card to put down, then Go out', true);
     if (run({ t: 'knock', id: selected.id })) sfx.meld();
   };
 
@@ -179,13 +178,12 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     else if (v.phase === 'draw') { banner.className = 'banner me'; banner.textContent = `Your turn · tap the deck or the discard · deadwood ${dwNow}`; }
     else {
       banner.className = 'banner me';
-      banner.textContent = dwAfter === null ? `Pick a card to put down · deadwood ${dwNow}` : `After this card: deadwood ${dwAfter}${dwAfter <= KNOCK_MAX ? (dwAfter === 0 ? ' · GIN!' : ' · you can knock') : ''}`;
+      banner.textContent = dwAfter === null ? `Pick a card to put down · deadwood ${dwNow}` : `After this card: deadwood ${dwAfter}${dwAfter <= KNOCK_MAX ? ' · GIN! you can go out' : ''}`;
     }
     discardBtn.toggleAttribute('disabled', !(myTurn && v.phase === 'play' && selected.id !== '' && selected.id !== v.drawnFromDiscard));
     const canKnock = myTurn && v.phase === 'play' && dwAfter !== null && dwAfter <= KNOCK_MAX && selected.id !== v.drawnFromDiscard;
     knockBtn.toggleAttribute('disabled', !canKnock);
-    knockBtn.textContent = dwAfter === 0 ? 'Gin!' : 'Knock';
-    bigBtn.style.visibility = myTurn && v.phase === 'play' && v.hand.length === HAND_SIZE + 1 && dwNow === 0 ? '' : 'hidden';
+    knockBtn.textContent = 'Go out';
 
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 700); }
     scheduleAi();
