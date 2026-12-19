@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.10
+- Gin Rummy is now the 7-card version: 7 cards each, and no laying off onto the table (you go out in one go; the other hand is shown as it is). Rules text updated.
+- Fixed the Rummy / Gin Rummy setup screen where the toggle and score buttons ran off the panel on phones.
+
 ## 0.9.9
 - An (i) Rules button at the top right of every game, next to the exit button.
 - The game name is shown at the top of every game screen.

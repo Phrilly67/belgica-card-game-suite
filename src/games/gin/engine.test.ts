@@ -29,9 +29,9 @@ function setup(h0: string, h1: string, discardTop = '9C'): GinState {
 }
 
 describe('gin scoring', () => {
-  it('gin: opponent deadwood + 25, and no lay-offs against gin', () => {
-    const def = '5H 8C 10D 12D 2C 3H 7D 13D 11S 1D';
-    const s = setup('1S 2S 3S 4D 4H 4C 9D 9H 9C 9S 13S', def);
+  it('gin: opponent deadwood + 25', () => {
+    const def = '5H 8C 10D 12D 2C 3H 7D';
+    const s = setup('1S 2S 3S 4D 4H 4C 4S 13S', def);
     const r = applyAction(s, 0, { t: 'knock', id: '13S' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -40,19 +40,19 @@ describe('gin scoring', () => {
     expect(r.state.result!.points).toBe(analyze(H(def)).points + 25);
     expect(r.state.scores[0]).toBe(r.state.result!.points);
   });
-  it('knock: difference in deadwood; defender lays off onto the knocker\'s melds', () => {
-    const s = setup('1S 2S 3S 7D 7H 7C 8C 9C 10C 3D 13H', '4S 5H 5D 11H 12C 13D 1C 2C 6H 9S');
+  it('knock: difference in deadwood, and the defender can NOT lay off onto the knocker\'s melds', () => {
+    const s = setup('1S 2S 3S 7D 7H 7C 9C 13H', '4S 5H 5D 11H 12C 13D 1C');
     const r = applyAction(s, 0, { t: 'knock', id: '13H' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const res = r.state.result!;
     expect(res.kind).toBe('knock');
-    expect(res.laidOff.map((c) => c.id)).toEqual(['4S']);
-    expect(res.points).toBe(58 - 3); // defender deadwood (4S already laid off) minus 3
+    expect(res.laidOff).toEqual([]);
+    expect(res.points).toBe(45 - 9); // 4S stays in the defender's deadwood although it would extend 1S 2S 3S
     expect(res.winner).toBe(0);
   });
   it('undercut: defender with equal or lower deadwood scores the difference + 25', () => {
-    const s = setup('1S 2S 3S 4D 4H 4C 9D 9H 9C 5S 13S', '1H 2H 3H 5D 6D 7D 8C 8H 8S 1D');
+    const s = setup('1S 2S 3S 4D 4H 4C 5S 13S', '1H 2H 3H 5D 6D 7D 1D');
     const r = applyAction(s, 0, { t: 'knock', id: '13S' });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -63,13 +63,13 @@ describe('gin scoring', () => {
     expect(r.state.scores).toEqual([0, 29]);
   });
   it('rejects a knock with more than 10 deadwood, and discarding the card just taken', () => {
-    const s = setup('1S 5H 9D 13C 12D 3C 7S 2D 8H 10C 11S', '1H 2H 3H 5D 6D 7D 8C 8H 8S 13D');
+    const s = setup('1S 5H 9D 13C 12D 3C 7S 2D', '1H 2H 3H 5D 6D 7D 8C');
     expect(applyAction(s, 0, { t: 'knock', id: '1S' }).ok).toBe(false);
     s.drawnFromDiscard = '1S';
     expect(applyAction(s, 0, { t: 'discard', id: '1S' }).ok).toBe(false);
   });
-  it('big gin pays 31 + deadwood', () => {
-    const s = setup('1S 2S 3S 4S 5H 5D 5C 9D 9H 9C 9S', '1H 3H 5S 7D 9S 11C 13D 2C 4C 6H');
+  it('big gin (all 8 cards matched) pays 31 + deadwood', () => {
+    const s = setup('1S 2S 3S 4S 5S 9D 9H 9C', '1H 3H 6S 7D 11C 13D 2C');
     const r = applyAction(s, 0, { t: 'bigGin' });
     expect(r.ok && r.state.result!.kind).toBe('bigGin');
   });
@@ -85,7 +85,7 @@ describe('gin play', () => {
   it('hides the opponent hand until the showdown', () => {
     const s = newHand(42);
     const v = viewFor(s, 0);
-    expect(v.oppCount).toBe(10);
+    expect(v.oppCount).toBe(7);
     expect(v.revealed).toBeNull();
     const other = s.hands[1].map((c) => c.id);
     expect(v.hand.some((c) => other.includes(c.id))).toBe(false);
