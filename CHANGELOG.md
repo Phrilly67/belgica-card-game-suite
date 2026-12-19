@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.16
+- Rummy: rules text and the turn hint now say you can go out by putting all your cards on the table one by one (meld or add to melds), no final discard needed. (The engine already allowed it; covered by a test run.)
+
 ## 0.9.15
 - Rules now announce themselves: when a move is not allowed, or a rule kicks in (UNO special cards, the Uno! penalty), a gold-rimmed box appears on the table with the rule, in every game.
 
