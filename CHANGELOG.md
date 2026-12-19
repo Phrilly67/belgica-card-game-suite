@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.5 — Cancel button
+- Klondike, Spider and FreeCell have a **✕ Cancel** button. With a card selected it drops the selection; otherwise it asks to cancel the game (discarding the saved game) and returns to the games menu.
+
 ## 0.7.4 — Won-trick piles
 - Hearts: each player's won tricks stack face-down beside their spot (one card per trick, with name and count). Bridge: N-S and E-W piles with trick counts. Trick cards now sweep onto the winner's pile.
 
