@@ -39,7 +39,7 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
   const info = h('span', {});
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play card');
   root.append(
-    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Trumps'), h('div', { class: 'stats' }, info)), rulesButton('trumps'), exitButton(nav)),
+    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Trumps'), h('div', { class: 'stats' }, info)), rulesButton('trumps'), exitButton(nav, SAVE)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };

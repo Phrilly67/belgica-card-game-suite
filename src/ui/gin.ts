@@ -50,7 +50,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, gameTitle('Gin Rummy'), h('div', { class: 'stats' }, info)), rulesButton('rummy'), exitButton(nav)),
+      h('div', { class: 'grow' }, gameTitle('Gin Rummy'), h('div', { class: 'stats' }, info)), rulesButton('rummy'), exitButton(nav, SAVE)),
     oppEl, banner, board,
     h('div', { class: 'toolbar' }, discardBtn, knockBtn, bigBtn));
 

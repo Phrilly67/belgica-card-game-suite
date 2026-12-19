@@ -42,7 +42,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   const passBtn = h('button', { class: 'btn', onclick: () => run({ t: 'pass' }, 0) }, 'Pass');
   const belBtn = h('button', { class: 'btn', onclick: () => { armed = !armed; sfx.select(); render(); } }, 'Bel!');
   const playBtn = h('button', { class: 'btn primary', onclick: () => tapPlay() }, 'Play');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Colour Rush'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav)),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Colour Rush'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav, SAVE)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, drawBtn, passBtn, belBtn, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
