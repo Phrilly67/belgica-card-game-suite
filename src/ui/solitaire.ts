@@ -147,7 +147,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
     if (kind === 'freecell') { info1.textContent = `Moves ${fc.moves}`; info2.textContent = `Home ${fc.found.reduce((a, f) => a + f.length, 0)}/52`; }
     else { info1.textContent = `Score ${sp.score}`; info2.textContent = `Runs ${sp.done}/8 · deals ${sp.stock.length / 10}`; }
     (undoBtn as HTMLButtonElement).disabled = !hist.length || over;
-    finishBtn.style.display = !over && kind === 'freecell' && FC.canAutoFinish(fc) && !FC.isWon(fc) ? '' : 'none';
+    finishBtn.style.visibility = !over && kind === 'freecell' && FC.canAutoFinish(fc) && !FC.isWon(fc) ? '' : 'hidden';
   }
 
   function commit(next: FC.FState | SP.SState): void {

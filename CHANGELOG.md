@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.2 — Static screens
+- Game screens no longer jump: the banner, the opponents' name row and the top bar have fixed heights (long text is cut with …, never wrapped), the toolbar keeps its size, and buttons that come and go (Play, Bel!, Pass, Finish…) are hidden in place instead of removed. Measured through a whole Trumps round: every bar stays at the same position.
+
 ## 0.9.1 — The host chooses the game
 - Family tables: the host invites players, they accept, then the HOST chooses the game from a menu of games that can be played online (Rummy, Rummy 500). Guests see "<host> is choosing the game…" and then the chosen game.
 - Nothing is dealt automatically any more: the Start button stays disabled until a game is chosen, and the game only begins when the host presses it.
