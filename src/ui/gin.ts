@@ -196,7 +196,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const won = r.winner === ME;
     mutateStats((s) => { s.gin ??= { hands: 0, handsWon: 0, matchesWon: 0 }; s.gin.hands++; if (won) s.gin.handsWon++; if (v.matchWinner === ME) s.gin.matchesWon++; });
     if (won) { sfx.win(); sfx.cheer(); celebrate(root); }
-    else if (r.winner !== null) sfx.boo();
+    else if (r.winner !== null) { sfx.boo(); sfx.cheerOther(); }
     else if (r.winner === OPP) jester.say(`${persona.name}: “${persona.quips.win[0]}”`, true);
     const label: Record<string, string> = { knock: 'knocked', gin: 'went Gin!', bigGin: 'went Big Gin!', undercut: 'was undercut', draw: '' };
     const title = v.matchWinner !== null ? (v.matchWinner === ME ? 'You win the match!' : `${persona.name} wins the match`)

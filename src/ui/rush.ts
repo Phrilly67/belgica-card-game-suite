@@ -145,7 +145,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     const s = state!;
     const mw = matchWinner(s), won = s.winner === 0;
     mutateStats((x) => { x.rush ??= { rounds: 0, roundsWon: 0, matchesWon: 0 }; x.rush.rounds++; if (won) x.rush.roundsWon++; if (mw === 0) x.rush.matchesWon++; });
-    if (won) { sfx.win(); sfx.cheer(); celebrate(root); } else sfx.boo();
+    if (won) { sfx.win(); sfx.cheer(); celebrate(root); } else { sfx.boo(); sfx.cheerOther(); }
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, `Round ${s.round}`),
       h('h2', {}, mw !== null ? (mw === 0 ? 'You win the match!' : `${nm(mw)} wins the match`) : won ? 'You are out!' : `${nm(s.winner!)} is out`),

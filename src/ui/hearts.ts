@@ -163,7 +163,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     const matchOver = v.matchWinner !== null;
     const meBest = rp[0] === Math.min(...rp);
     mutateStats((s) => { s.hearts ??= { rounds: 0, matchesWon: 0 }; s.hearts.rounds++; if (v.matchWinner === 0) s.hearts.matchesWon++; });
-    if (matchOver ? v.matchWinner === 0 : meBest) { sfx.win(); sfx.cheer(); celebrate(root); } else if (matchOver) sfx.boo();
+    if (matchOver ? v.matchWinner === 0 : meBest) { sfx.win(); sfx.cheer(); celebrate(root); } else { if (matchOver || rp[0] === Math.max(...rp)) sfx.boo(); sfx.cheerOther(); }
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, `Round ${v.round}`),
       h('h2', {}, matchOver ? (v.matchWinner === 0 ? 'You win the match!' : `${NAMES[v.matchWinner!]} wins the match`) : v.moon !== null ? `${NAMES[v.moon]} shot the moon!` : 'Round over'),
