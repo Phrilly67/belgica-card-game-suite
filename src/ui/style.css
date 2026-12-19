@@ -307,3 +307,6 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .btn.small { min-height: 40px; font-size: 14px; padding: 6px 14px; }
 .invitebtn { width: 100%; margin-top: 12px; }
 .panel .btn.small { margin-top: 8px; }
+
+/* won-trick piles */
+.pilecount { position: absolute; transform: translateX(-50%); z-index: 41; padding: 1px 7px; border-radius: 99px; background: rgba(10, 16, 32, .85); border: 1px solid rgba(230, 205, 138, .6); color: var(--gold); font: 700 11px var(--sans); pointer-events: none; white-space: nowrap; }

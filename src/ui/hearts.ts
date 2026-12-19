@@ -9,6 +9,7 @@ import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { Nav } from './nav';
 import { settings } from './settings';
+import { PILE_SCALE, renderPiles } from './piles';
 import { SpriteLayer } from './sprites';
 import { mutateStats } from './stats';
 
@@ -53,6 +54,12 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
   const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
 
   const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : seat === 1 ? { x: -L.cw, y: L.H * 0.3 } : seat === 2 ? { x: L.W / 2 - L.cw / 2, y: -L.ch } : { x: L.W, y: L.H * 0.3 };
+  /** where a player's won-trick pile sits (top-left of the half-size stack) */
+  function pileSpot(seat: number): { x: number; y: number } {
+    const pw = L.cw * PILE_SCALE, ph = L.ch * PILE_SCALE;
+    return seat === 1 ? { x: L.m, y: L.H * 0.3 - ph / 2 } : seat === 3 ? { x: L.W - L.m - pw, y: L.H * 0.3 - ph / 2 }
+      : seat === 2 ? { x: L.W / 2 + L.cw * 1.15, y: L.m } : { x: L.W - L.m - pw, y: L.H * 0.62 };
+  }
   function trickSpot(seat: number): { x: number; y: number } {
     const cx = L.W / 2 - L.cw / 2, cy = Math.max(L.ch * 0.2, L.H * 0.4 - L.ch * 0.55);
     return seat === 0 ? { x: cx, y: cy + L.ch * 0.52 } : seat === 2 ? { x: cx, y: cy - L.ch * 0.52 } : seat === 1 ? { x: cx - L.cw * 0.85, y: cy } : { x: cx + L.cw * 0.85, y: cy };
@@ -68,8 +75,8 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
       show = { cards, winner: trickWinner(cards) };
       persist(); render();
       showTimer = window.setTimeout(() => {
-        const sh = show!; const a = anchor(sh.winner);
-        sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x, y: a.y, z: 500, up: true, scale: 0.5 }, t.card.id));
+        const sh = show!; const a = pileSpot(sh.winner);
+        sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x - (L.cw * (1 - PILE_SCALE)) / 2, y: a.y - (L.ch * (1 - PILE_SCALE)) / 2, z: 500, up: false, scale: PILE_SCALE }, t.card.id));
         showTimer = window.setTimeout(() => {
           show = null; sh.cards.forEach((t) => layer.remove(t.card.id));
           if (sh.cards.some((t) => points(t.card) > 0) && sh.winner !== 0) sfx.select();
@@ -135,6 +142,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     // trick in the middle
     const tr = show ? show.cards : v.trick;
     tr.forEach((t, k) => { const p = trickSpot(t.seat); const a = anchor(t.seat); put(t.card.id, p.x, p.y, 300 + k, true, { from: !layer.has(t.card.id) && t.seat !== 0 ? { x: a.x, y: a.y, up: false } : undefined }); layer.el(t.card.id)?.classList.remove('dim'); });
+    renderPiles(layer, keep, [0, 1, 2, 3].map((s) => ({ key: String(s), ...pileSpot(s), n: Math.floor(v.taken[s].length / 4) - (show && show.winner === s ? 1 : 0), label: `${s === 0 ? 'You' : NAMES[s].split(' ').pop()} ${Math.floor(v.taken[s].length / 4) - (show && show.winner === s ? 1 : 0)}` })));
     layer.prune(keep);
 
     if (v.phase === 'pass') { banner.className = 'banner me'; banner.textContent = `Pick 3 cards to pass ${DIR[v.passDir]} (${selected.length}/3)`; }

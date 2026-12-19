@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.4 — Won-trick piles
+- Hearts: each player's won tricks stack face-down beside their spot (one card per trick, with name and count). Bridge: N-S and E-W piles with trick counts. Trick cards now sweep onto the winner's pile.
+
 ## 0.7.3 — Smoother card movement everywhere
 - Deals now fan out one card at a time in Hearts, Bridge and Colour Rush (was: all cards at once); Spider's stock deal rolls across the ten columns.
 - Cards that arrive mid-game (e.g. after the Hearts pass) glide in from the table edge instead of appearing.

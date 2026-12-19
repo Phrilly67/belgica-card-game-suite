@@ -11,6 +11,7 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { Nav } from './nav';
+import { PILE_SCALE, renderPiles } from './piles';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
 import { mutateStats } from './stats';
@@ -55,6 +56,11 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
   const say = (msg: string, err = false): void => { if (err) sfx.error(); banner.className = 'banner'; banner.textContent = msg; if (err) window.setTimeout(render, 2000); };
   const me = (): number[] => humanSeats(state);
   const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : seat === 1 ? { x: -L.cw, y: L.H * 0.4 } : seat === 2 ? { x: L.W / 2 - L.cw / 2, y: -L.ch } : { x: L.W, y: L.H * 0.4 };
+  /** won tricks are kept per side: N-S pile beside you, E-W pile beside West */
+  function pileSpot(side: number): { x: number; y: number } {
+    const pw = L.cw * PILE_SCALE, ph = L.ch * PILE_SCALE;
+    return side === 0 ? { x: L.W - L.m - pw, y: L.H * 0.66 } : { x: L.m, y: L.H * 0.4 - ph / 2 };
+  }
   function spot(seat: number): { x: number; y: number } {
     const cx = L.W / 2 - L.cw / 2, cy = L.H * 0.43 - L.ch * 0.5;
     return seat === 0 ? { x: cx, y: cy + L.ch * 0.5 } : seat === 2 ? { x: cx, y: cy - L.ch * 0.5 } : seat === 1 ? { x: cx - L.cw * 0.9, y: cy } : { x: cx + L.cw * 0.9, y: cy };
@@ -79,8 +85,8 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
       show = { cards, winner: trickWinner(cards, den) };
       persist(); render();
       showTimer = window.setTimeout(() => {
-        const sh = show!, a = anchor(sh.winner);
-        sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x, y: a.y, z: 500, up: true, scale: 0.5 }, t.card.id));
+        const sh = show!, a = pileSpot(sh.winner % 2);
+        sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x - (L.cw * (1 - PILE_SCALE)) / 2, y: a.y - (L.ch * (1 - PILE_SCALE)) / 2, z: 500, up: false, scale: PILE_SCALE }, t.card.id));
         showTimer = window.setTimeout(() => { show = null; sh.cards.forEach((t) => layer.remove(t.card.id)); render(); }, settings().reduceMotion ? 80 : 760);
       }, settings().reduceMotion ? 300 : 1000);
     } else { persist(); render(); }
@@ -167,6 +173,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
     // trick
     const tr = show ? show.cards : state.trick;
     tr.forEach((t, k) => { const p = spot(t.seat), a = anchor(t.seat); put(t.card.id, p.x, p.y, 300 + k, true, { from: !layer.has(t.card.id) && !canSee(t.seat) ? { x: a.x, y: a.y, up: false } : undefined }); layer.el(t.card.id)?.classList.remove('dim'); });
+    renderPiles(layer, keep, [0, 1].map((s) => ({ key: String(s), ...pileSpot(s), n: state.tricks[s] - (show && show.winner % 2 === s ? 1 : 0), label: `${s ? 'E-W' : 'N-S'} ${state.tricks[s] - (show && show.winner % 2 === s ? 1 : 0)}` })));
     layer.prune(keep);
 
     // banner
