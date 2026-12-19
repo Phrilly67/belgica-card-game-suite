@@ -1,6 +1,6 @@
 // Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
 import { PERSONALITIES } from '../games/rummy/ai';
-import { backUrl, faceUrl, getDeck, listDecks, preloadDeck } from '../decks/registry';
+import { backUrl, faceUrl, getDeck, listPickableDecks, preloadDeck } from '../decks/registry';
 import { Screen, h } from './dom';
 import { Environment, listEnvironments } from './env';
 import { Nav } from './nav';
@@ -196,8 +196,8 @@ export function mountDecks(nav: Nav): Screen {
         h('div', { class: 'muted' }, d.tagline), h('div', { style: 'margin-top:8px' }, ...(d.status === 'placeholder' ? [h('span', { class: 'pill-warn' }, 'Placeholder art')] : []))),
       h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Card back'),
       h('div', { class: 'swatches' }, ...d.backs.map((b) => h('div', { class: `swatch${s.back === b.id ? ' on' : ''}`, title: b.name, style: `background-image:url("${backUrl(d.id, b.id)}")`, onclick: () => { update({ back: b.id }); } }))),
-      ...(listDecks().length > 1 ? [h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Collections')] : []),
-      ...(listDecks().length > 1 ? listDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => { preloadDeck(x.id); update({ deck: x.id, back: x.defaultBack }); } }, x.name)) : []),
+      ...(listPickableDecks().length > 1 ? [h('div', { class: 'eyebrow', style: 'margin-top:20px;text-align:left' }, 'Collections')] : []),
+      ...(listPickableDecks().length > 1 ? listPickableDecks().map((x) => h('button', { class: `btn ${x.id === s.deck ? 'primary' : ''}`, style: 'margin:6px 6px 0 0', onclick: () => { preloadDeck(x.id); update({ deck: x.id, back: x.defaultBack }); } }, x.name)) : []),
       h('div', { class: 'eyebrow', style: 'margin-top:24px;text-align:left' }, 'Atmosphere'),
       ...listEnvironments().map((e) => h('button', { class: `tile envtile${s.env === e.id ? ' on' : ''}`, onclick: () => update({ env: e.id }) },
         ...(e.thumb ? [h('img', { src: e.thumb, alt: '', loading: 'lazy' })] : []),

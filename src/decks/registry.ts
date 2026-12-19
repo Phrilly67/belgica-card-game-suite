@@ -36,8 +36,16 @@ export const PROCEDURAL_DECK: DeckManifest = {
 const decks = new Map<string, DeckManifest>([[PROCEDURAL_DECK.id, PROCEDURAL_DECK]]);
 const uriCache = new Map<string, string>();
 
+/** Decks still installed (old saves and online tables can use them) but not offered in the picker. */
+export const HIDDEN_DECKS = new Set(['christmas-placeholder', 'christmas-v1', 'christmas-jumbo', 'jumbo-4c']);
+export const DEFAULT_DECK = { deck: 'jumbo-2c', back: 'ruby-snowflake' }; // Belgica Jumbo Classic
+
 export function listDecks(): DeckManifest[] {
   return [...decks.values()];
+}
+/** What the Decks screen offers. */
+export function listPickableDecks(): DeckManifest[] {
+  return listDecks().filter((d) => !HIDDEN_DECKS.has(d.id));
 }
 export function getDeck(id: string): DeckManifest {
   return decks.get(id) ?? PROCEDURAL_DECK;

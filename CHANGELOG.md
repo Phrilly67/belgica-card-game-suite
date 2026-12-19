@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — Fewer decks, new default
+- The deck picker now offers only **Belgica Jumbo Classic** and **Belgica Christmas High-Visibility**. Ivory, Christmas Collection, Christmas Jumbo and Belgica Jumbo are hidden (still installed, so nothing breaks).
+- **Belgica Jumbo Classic** is the default for new installs; anyone with a hidden deck selected is moved to it.
+
 ## 0.8.0 — Simple online play
 - Games screen: big green **Play Rummy online with family** button and a **Family online** list at the top. Anyone with the app open appears automatically.
 - **Play together**: one tap next to a family member starts a table and sends them an invitation. They get a pop-up anywhere in the app and join with one tap. No codes.
