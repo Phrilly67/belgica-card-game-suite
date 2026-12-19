@@ -376,3 +376,6 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .homefriends .friends .seatrow { padding: 5px 8px; }
 .home .center { overflow-y: auto; }
 .homefriends { margin-top: 8px; max-height: 24vh; }
+
+/* exit button (top right of every game) */
+.exitbtn { flex: none; color: #ffb4a8; border-color: rgba(255, 140, 120, .55); }

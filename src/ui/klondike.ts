@@ -7,6 +7,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, clamp, fmtTime, h } from './dom';
 import { Environment } from './env';
 import { Jester, QUIPS, celebrate } from './fx';
+import { exitButton } from './exit';
 import { Nav } from './nav';
 import { onSettings, settings, update } from './settings';
 import { SpriteLayer } from './sprites';
@@ -35,7 +36,8 @@ export function mountKlondike(nav: Nav): Screen {
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, h('div', { class: 'stats' }, h('span', {}, 'Score ', scoreEl), h('span', {}, 'Moves ', movesEl), h('span', {}, timeEl))),
-      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New')
+      h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'),
+      exitButton(nav)
     ),
     board,
     h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, autoBtn, drawSeg)

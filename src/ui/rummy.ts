@@ -11,6 +11,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { exitButton } from './exit';
 import { Nav } from './nav';
 import { friendsPanel } from './menus';
 import { presence } from '../net/presence';
@@ -184,7 +185,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
       h('div', { class: 'grow' }, h('div', { class: 'stats' }, roundEl)),
-      h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪')
+      h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪'),
+      exitButton(nav, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
     ),
     banner, board,
     h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)

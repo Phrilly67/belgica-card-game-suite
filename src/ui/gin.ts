@@ -11,6 +11,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
+import { exitButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -49,7 +50,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, h('div', { class: 'stats' }, info))),
+      h('div', { class: 'grow' }, h('div', { class: 'stats' }, info)), exitButton(nav)),
     oppEl, banner, board,
     h('div', { class: 'toolbar' }, discardBtn, knockBtn, bigBtn));
 
