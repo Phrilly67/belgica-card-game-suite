@@ -82,6 +82,8 @@ export interface RummyParams {
   opponents?: string[];
   target?: number;
   share?: boolean;
+  /** presence ids to invite as soon as the table is open */
+  invite?: string[];
   resume?: boolean;
   room?: string;
   name?: string;
@@ -106,6 +108,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   // ---------- controller ----------
   let ctl: Controller;
   let hostRef: TableHost | null = null;
+  const inviteTimers: number[] = [];
   const relays: { status: RelayStatus; onStatus: (s: RelayStatus) => void }[] = [];
   let rejoin: (() => void) | null = null; // remote seats: ask the host for the current view again
   let room = params.room ?? newRoomCode();
@@ -137,11 +140,12 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
     if (!snap) {
       const ops = params.opponents ?? [];
-      host.seats[0] = { kind: 'human', name: 'You', connected: true };
+      host.seats[0] = { kind: 'human', name: settings().playerName.trim() || 'You', connected: true };
       for (let i = 1; i < n; i++) if (!params.share) host.setSeatAi(i, ops[i - 1] ?? PERSONALITIES[1].id);
       else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
     }
     if (params.share) for (const l of hostLinks(room)) { host.addChannel(l.channel); if (l.relay) relays.push(l.relay); }
+    if (params.share && params.invite?.length && !snap) for (const ms of [1500, 4500]) inviteTimers.push(window.setTimeout(() => params.invite!.forEach((id) => presence.invite(id, room)), ms));
     else host.addChannel(new MemoryHub().create());
     ctl = new LocalController(host, room);
     if (!snap && !params.share) host.start();
@@ -511,7 +515,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   }
 
   const inviteNote = h('p', { class: 'note' });
-  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav) : null;
+  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined) }) : null;
   async function copyInvite(link: string, code: string): Promise<void> {
     try { await navigator.clipboard.writeText(`Join my Belgica Rummy table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
     catch { inviteNote.textContent = `Tell them the code: ${code}`; }
@@ -526,24 +530,32 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     root.querySelector('.lobby')?.remove();
     const seats = lob?.seats ?? [];
     const link = `${location.origin}${location.pathname}?join=${lob?.room ?? room}`;
-    const el = h('div', { class: 'overlay lobby' },
-      h('div', { class: 'panel' },
-        h('div', { class: 'eyebrow' }, 'Family table'),
-        h('div', { class: 'room' }, lob?.room ?? room),
-        h('p', { class: 'muted' }, ctl.isHost ? 'Friends open the game, tap Join a family table and type this code — or you send them the invite.' : 'Waiting for the host to deal…'),
-        ...seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'waiting…' : s.kind === 'ai' ? 'Computer' : 'Ready'))),
-        relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet — this reconnects by itself.')
-          : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
-          : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'No table with this code yet. Check the code, and that the host still has the table screen open.')
-          : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null,
-        ctl.isHost ? h('button', { class: 'btn primary big invitebtn', onclick: () => invite(link, lob?.room ?? room) }, '✉ Invite players') : null,
-        ctl.isHost ? h('button', { class: 'btn small', onclick: () => copyInvite(link, lob?.room ?? room) }, 'Copy invite link') : null,
-        inviteNote,
-        friendsBox ? friendsBox.el : null,
-        ctl.isHost ? h('p', { class: 'note' }, 'Keep this screen open on the host\'s phone: it runs the table for everyone. Friends online see a Join button while this table is open.') : null,
-        h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel'),
-          ctl.isHost ? h('button', { class: 'btn primary', onclick: () => { presence.hosting(undefined); ctl.start(); } }, 'Deal (fill empty seats with computer)') : null)));
+    const code = lob?.room ?? room;
+    const status = relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet — this reconnects by itself.')
+      : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
+      : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'Cannot find this table yet. Ask the host to keep the table screen open.')
+      : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null;
+    const seatRows = seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : '✓ joined')));
+    const el = ctl.isHost
+      ? h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
+          h('div', { class: 'eyebrow' }, 'Family table · Rummy'),
+          h('h2', { style: 'margin:4px 0 8px' }, 'Who is playing?'),
+          h('p', { class: 'muted' }, '1. Tap “+ Add to game” next to family who are online.  2. Tap Start when they have joined.'),
+          ...seatRows, status,
+          friendsBox ? friendsBox.el : null,
+          h('button', { class: 'btn primary big invitebtn', onclick: () => { presence.hosting(undefined); ctl.start(); } }, 'Start game'),
+          h('p', { class: 'note' }, 'Empty seats are played by the computer. Keep this screen open until the game starts.'),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite by message'),
+            h('button', { class: 'btn small', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel')),
+          inviteNote,
+          h('p', { class: 'note' }, `Table code ${code} — only needed if someone joins by hand.`)))
+      : h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
+          h('div', { class: 'eyebrow' }, 'Family table · Rummy'),
+          h('h2', { style: 'margin:4px 0 8px' }, 'You are in'),
+          h('p', { class: 'muted' }, 'Waiting for the host to start the game…'),
+          ...seatRows, status,
+          h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Leave'))));
     root.append(el);
     if (ctl.isHost && params.share) presence.hosting(lob?.room ?? room);
   }
@@ -711,6 +723,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     el: root,
     destroy() {
       presence.hosting(undefined);
+      inviteTimers.forEach((x) => window.clearTimeout(x));
       setLookOverride(null);
       friendsBox?.destroy();
       offChange();

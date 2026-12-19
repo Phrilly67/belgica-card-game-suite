@@ -15,6 +15,8 @@ import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
 import { defaults, onSettings, settings, update } from './ui/settings';
 import { presence } from './net/presence';
+import { h } from './ui/dom';
+import { sfx } from './ui/audio';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -83,6 +85,18 @@ void (async () => {
   const code = new URLSearchParams(location.search).get('join');
   if (code) nav.go('join', { code: code.toUpperCase().slice(0, 4) });
   else nav.go('home');
+  presence.onInvite((i) => {
+    document.querySelector('.invite-pop')?.remove();
+    sfx.deal();
+    const pop = h('div', { class: 'overlay invite-pop', style: 'z-index:9000' }, h('div', { class: 'panel' },
+      h('div', { class: 'eyebrow' }, 'Invitation'),
+      h('h2', {}, `${i.from} wants to play Rummy`),
+      h('p', { class: 'muted' }, 'Tap Join to sit at their table.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => pop.remove() }, 'Not now'),
+        h('button', { class: 'btn primary big', onclick: () => { pop.remove(); nav.go('rummy', { mode: 'remote', room: i.room, name: settings().playerName.trim() || 'Guest' }); } }, 'Join'))));
+    document.body.append(pop);
+  });
   (window as unknown as { __nav: Nav }).__nav = nav; // handy for automated tests
 })();
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — Simple online play
+- Games screen: big green **Play Rummy online with family** button and a **Family online** list at the top. Anyone with the app open appears automatically.
+- **Play together**: one tap next to a family member starts a table and sends them an invitation. They get a pop-up anywhere in the app and join with one tap. No codes.
+- Host lobby is now two steps: **+ Add to game** next to online family, then **Start game**. The table code and the message invite remain as small fallbacks.
+- Your own name (Settings → Your name) is used at the table instead of "You"/"Guest".
+
 ## 0.7.7 — Guests see the host's table
 - Online Rummy: the host's deck, card back and background scene are sent to every guest, so everyone sees the same table. Guests' own settings are untouched and return when they leave; if the host changes deck or scene mid-game, guests follow.
 
