@@ -3,7 +3,7 @@
 import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
-import { HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
+import { GameChoice, HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
 import { MemoryHub, newRoomCode } from '../net/transport';
 import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
 import { FAN_DROP, fanAt } from './fan';
@@ -29,7 +29,8 @@ interface Controller {
   names(): string[];
   personalities(): (string | undefined)[];
   nextRound(): void;
-  lobby(): { room: string; seats: LobbySeat[]; canStart: boolean } | null;
+  lobby(): { room: string; seats: LobbySeat[]; canStart: boolean; game: GameChoice | null } | null;
+  chooseGame?(g: GameChoice, target: number): void;
   start(): void;
   destroy(): void;
 }
@@ -50,8 +51,9 @@ class LocalController implements Controller {
   personalities = () => this.host.seats.map((s) => s.personality);
   nextRound = () => this.host.newRound();
   lobby() {
-    return this.host.state ? null : { room: this.room, seats: this.host.lobby(), canStart: true };
+    return this.host.state ? null : { room: this.room, seats: this.host.lobby(), canStart: true, game: this.host.game };
   }
+  chooseGame = (g: GameChoice, target: number) => this.host.setGame(g, target);
   start = () => this.host.start();
   destroy = () => this.host.close();
 }
@@ -70,7 +72,7 @@ class RemoteController implements Controller {
   personalities = () => this.client.lobby.map((s) => s.personality);
   nextRound = () => this.client.nextRound();
   lobby() {
-    return this.client.started && this.client.view ? null : { room: this.room, seats: this.client.lobby, canStart: false };
+    return this.client.started && this.client.view ? null : { room: this.room, seats: this.client.lobby, canStart: false, game: this.client.game };
   }
   start = () => undefined;
   destroy = () => this.client.close();
@@ -88,6 +90,12 @@ export interface RummyParams {
   room?: string;
   name?: string;
 }
+
+/** games that can be played online with family (more are added as they get multiplayer) */
+const MP_GAMES = [
+  { id: 'rummy-100', name: 'Rummy', detail: 'first to 100', target: 100 },
+  { id: 'rummy-500', name: 'Rummy 500', detail: 'first to 500', target: 500 }
+];
 
 export function hasSavedRummy(): boolean {
   try {
@@ -136,6 +144,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const n = snap?.seats.length ?? params.players ?? 3;
     const host = new TableHost(room, n, params.target ?? snap?.target ?? 100, snap);
     host.look = ownLook();
+    host.needsGame = !!params.share && !snap; // family tables: the host chooses the game first
     hostRef = host;
     host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
     if (!snap) {
@@ -539,14 +548,13 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   const inviteNote = h('p', { class: 'note' });
   const invitedIds = new Set<string>(params.invite ?? []);
-  let autoStart = 0;
   const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined), onInvite: (id) => invitedIds.add(id) }) : null;
   async function copyInvite(link: string, code: string): Promise<void> {
-    try { await navigator.clipboard.writeText(`Join my Belgica Rummy table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
+    try { await navigator.clipboard.writeText(`Join my Belgica Cards table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
     catch { inviteNote.textContent = `Tell them the code: ${code}`; }
   }
   async function invite(link: string, code: string): Promise<void> {
-    const text = `Join my Belgica Rummy table — code ${code}`;
+    const text = `Join my Belgica Cards table — code ${code}`;
     try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url: link }); return; } } catch { return; }
     await copyInvite(link, code);
   }
@@ -564,38 +572,34 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'Cannot find this table yet. Ask the host to keep the table screen open.')
       : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null;
     const seatRows = seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : '✓ joined')));
+    const chosen = lob?.game ?? null;
     const el = ctl.isHost
       ? h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
-          h('div', { class: 'eyebrow' }, 'Family table · Rummy'),
+          h('div', { class: 'eyebrow' }, 'Family table'),
           h('h2', { style: 'margin:4px 0 8px' }, 'Who is playing?'),
-          h('p', { class: 'muted' }, '1. Tap “+ Add to game” next to family who are online.  2. Tap Start when they have joined.'),
+          h('p', { class: 'muted' }, '1. Tap “+ Add to game” next to family who are online.  2. When they have joined, choose the game.  3. Tap Start.'),
           ...seatRows, status,
           friendsBox ? friendsBox.el : null,
-          h('button', { class: 'btn primary big invitebtn', onclick: () => { presence.hosting(undefined); ctl.start(); } }, 'Start game'),
-          h('p', { class: 'note' }, 'Empty seats are played by the computer. Keep this screen open until the game starts.'),
+          h('h3', { style: 'margin:14px 0 6px;font:700 16px var(--serif);color:var(--gold)' }, 'Choose the game'),
+          h('div', { class: 'gamechoice' }, ...MP_GAMES.map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
+            h('b', {}, g.name), h('span', {}, g.detail)))),
+          h('p', { class: 'note' }, 'Only games that can be played online are listed. Everyone sees the game you pick.'),
+          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => { presence.hosting(undefined); ctl.start(); } }, chosen ? `Start ${chosen.name}` : 'Choose a game to start'); b.toggleAttribute('disabled', !chosen); return b; })(),
+          h('p', { class: 'note' }, 'Empty seats are played by the computer. Nothing is dealt until you press Start.'),
           h('div', { class: 'row' },
             h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite by message'),
             h('button', { class: 'btn small', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel')),
           inviteNote,
           h('p', { class: 'note' }, `Table code ${code} — only needed if someone joins by hand.`)))
       : h('div', { class: 'overlay lobby guest' }, h('div', { class: 'panel' },
-          h('div', { class: 'eyebrow' }, 'Family table · Rummy'),
+          h('div', { class: 'eyebrow' }, 'Family table'),
           h('h2', { style: 'margin:4px 0 8px' }, 'You are in!'),
-          h('p', { class: 'muted' }, `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} will deal the cards in a moment. Your table is ready.`),
+          h('p', { class: 'muted' }, chosen
+            ? `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} chose ${chosen.name} (${chosen.detail}). Waiting for them to deal.`
+            : `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} is choosing the game…`),
           ...seatRows, status,
           h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Leave'))));
     root.append(el);
-    if (ctl.isHost && invitedIds.size && !autoStart && seats.filter((s) => s.kind === 'human').length - 1 >= invitedIds.size) {
-      // everyone who was invited has sat down: deal automatically after a short countdown
-      let n = 3;
-      inviteNote.textContent = `Everyone is here — dealing in ${n}…`;
-      autoStart = window.setInterval(() => {
-        n--;
-        if (n <= 0) { window.clearInterval(autoStart); if (ctl.lobby()) { presence.hosting(undefined); ctl.start(); } }
-        else inviteNote.textContent = `Everyone is here — dealing in ${n}…`;
-      }, 1000);
-      inviteTimers.push(autoStart);
-    }
     if (ctl.isHost && params.share) presence.hosting(lob?.room ?? room);
   }
 

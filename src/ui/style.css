@@ -344,3 +344,9 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .panel.rules h2 { margin-top: 0; }
 .panel.rules .goal { font-weight: 600; color: var(--gold); }
 .panel.rules ul { padding-left: 20px; margin: 8px 0 14px; display: grid; gap: 7px; font-size: 14px; line-height: 1.35; }
+
+.gamechoice { display: grid; gap: 8px; margin: 4px 0 8px; }
+.gc { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; border-radius: 12px; border: 1.5px solid rgba(230, 205, 138, .35); background: rgba(10, 16, 32, .6); color: var(--ivory); font: 600 15px var(--sans); cursor: pointer; text-align: left; }
+.gc b { font: 700 16px var(--serif); color: var(--gold); }
+.gc span { font-size: 12px; opacity: .8; }
+.gc.on { border-color: var(--gold); background: rgba(230, 205, 138, .18); box-shadow: 0 0 12px rgba(230, 205, 138, .45); }

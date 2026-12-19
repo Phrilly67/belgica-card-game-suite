@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 — The host chooses the game
+- Family tables: the host invites players, they accept, then the HOST chooses the game from a menu of games that can be played online (Rummy, Rummy 500). Guests see "<host> is choosing the game…" and then the chosen game.
+- Nothing is dealt automatically any more: the Start button stays disabled until a game is chosen, and the game only begins when the host presses it.
+- Wording: "Play online with family", invitations no longer say Rummy.
+
 ## 0.9.0 — Trumps, rules buttons, face-down fans
 - New game **Trumps** (draft rules, for Philip's review): you + North vs West + East; the caller (rotates) names the trump suit; follow suit, or trump in when you cannot; 7+ tricks scores; first to 10. Engine `src/games/trumps` with tests (71 total).
 - Every game card has a round (i) button in its bottom-right corner that opens the basic rules (`src/ui/rules.ts`).

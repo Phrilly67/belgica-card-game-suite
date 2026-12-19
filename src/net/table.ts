@@ -33,6 +33,8 @@ export interface HostSnapshot {
   target: number;
 }
 
+export interface GameChoice { id: string; name: string; detail: string }
+
 export class TableHost {
   readonly hostId = newId();
   state: RummyState | null = null;
@@ -45,7 +47,12 @@ export class TableHost {
   look: Look | null = null;
   setLook(l: Look): void { this.look = l; this.changed(); }
 
-  constructor(readonly room: string, players: number, readonly target = 100, snapshot?: HostSnapshot) {
+  /** the game the host picked for this table (family tables): nothing is dealt until the host has chosen one and pressed Start */
+  game: GameChoice | null = null;
+  needsGame = false;
+  setGame(g: GameChoice, target: number): void { this.game = g; this.target = target; this.changed(); }
+
+  constructor(readonly room: string, players: number, public target = 100, snapshot?: HostSnapshot) {
     this.seats = snapshot
       ? snapshot.seats.map((s) => ({ ...s, connected: s.kind === 'ai' }))
       : Array.from({ length: players }, () => ({ kind: 'open' as SeatKind, name: 'Open seat' }));
@@ -82,6 +89,7 @@ export class TableHost {
   }
   /** Fill still-open seats with AI opponents and deal. */
   start(seed = randomSeed()): void {
+    if (this.needsGame && !this.game) return;
     let k = 0;
     this.seats.forEach((s, i) => {
       if (s.kind === 'open') this.setSeatAi(i, PERSONALITIES[k++ % PERSONALITIES.length].id);
@@ -161,7 +169,7 @@ export class TableHost {
   }
 
   private changed(): void {
-    if (!this.state || this.state.version === 0) this.send('*', 'lobby', { seats: this.lobby(), started: !!this.state, look: this.look });
+    if (!this.state || this.state.version === 0) this.send('*', 'lobby', { seats: this.lobby(), started: !!this.state, look: this.look, game: this.game });
     if (this.state) {
       this.seats.forEach((s, i) => {
         if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId)
@@ -201,6 +209,7 @@ export class TableClient {
   view: RummyView | null = null;
   lobby: LobbySeat[] = [];
   look: Look | null = null;
+  game: GameChoice | null = null;
   started = false;
   lastError = '';
   private off: () => void;
@@ -242,6 +251,7 @@ export class TableClient {
     } else if (m.kind === 'lobby') {
       this.lobby = d.seats;
       this.started = d.started;
+      this.game = (d.game as GameChoice | null) ?? null;
       if (d.look) this.look = d.look as Look;
     } else if (m.kind === 'rejected') {
       this.lastError = String(d.reason);
