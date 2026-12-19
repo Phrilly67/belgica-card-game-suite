@@ -47,6 +47,7 @@ async function inviteFriends(note: HTMLElement): Promise<void> {
 export function mountHome(nav: Nav): Screen {
   const { root, env } = shell('home');
   const inviteNote = h('p', { class: 'note', style: 'margin-top:6px;min-height:1.2em' });
+  const friendsBox = onlineAvailable() ? friendsPanel(nav) : null;
   root.append(h('div', { class: 'center' },
     fan(settings().deck),
     h('div', { class: 'eyebrow' }, 'The family card table'),
@@ -56,11 +57,12 @@ export function mountHome(nav: Nav): Screen {
       h('button', { class: 'btn primary big', onclick: () => { sfx.deal(); nav.go('games'); } }, 'Play'),
       h('button', { class: 'btn', onclick: () => nav.go('decks') }, 'Decks & atmosphere'),
       h('button', { class: 'btn ghost', onclick: () => nav.go('settings') }, 'Settings')),
-    h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush'),
+    friendsBox ? null : h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · Colour Rush'),
+    friendsBox ? h('div', { class: 'homefriends' }, friendsBox.el) : null,
     h('div', { class: 'stack', style: 'margin-top:12px' },
       h('button', { class: 'btn invite-friends', onclick: () => void inviteFriends(inviteNote) }, '👋 Invite friends')),
     inviteNote));
-  return { el: root, destroy: () => env.destroy() };
+  return { el: root, destroy: () => { friendsBox?.destroy(); env.destroy(); } };
 }
 
 /** Live "Friends online" card: who has the app open right now, with Join on anyone hosting an open table. */
@@ -85,8 +87,16 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
         // games screen: start a family table and invite them in one tap
         action = h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'local', players: 4, target: 100, share: true, opponents: ['', '', ''], invite: [f.id] }) }, 'Play together');
       }
-      return h('div', { class: 'seatrow' }, h('span', {}, h('i', { class: 'dot' }), f.name, f.room && opts.room === undefined ? h('small', { class: 'muted' }, ' · hosting') : null), action);
+      return h('div', { class: 'seatrow' }, h('span', {}, h('i', { class: 'dot' }), f.name, f.name === myName() ? h('small', { class: 'muted' }, ' · your other device') : null, f.room && opts.room === undefined ? h('small', { class: 'muted' }, ' · hosting') : null), action);
     };
+    if (!settings().familyCode.trim()) {
+      const inp = h('input', { class: 'codeinput', style: 'font-size:18px;width:170px;letter-spacing:0', maxlength: '24', placeholder: 'family code', 'aria-label': 'Family code' }) as HTMLInputElement;
+      box.replaceChildren(
+        h('div', { class: 'friendshead' }, h('b', {}, 'Family online')),
+        h('p', { class: 'muted' }, 'Pick one secret family code and use it on every family phone.'),
+        h('div', { class: 'row' }, inp, h('button', { class: 'btn primary small', onclick: () => { if (inp.value.trim().length >= 4) update({ familyCode: inp.value.trim() }); else inp.placeholder = 'at least 4 characters'; } }, 'Save')));
+      return;
+    }
     box.replaceChildren(
       h('div', { class: 'friendshead' }, h('span', { class: 'dot' }), h('b', {}, `Family online${others.length ? ` · ${others.length}` : ''}`)),
       !settings().showOnline ? h('p', { class: 'muted' }, 'You are hidden. Turn on “Show me online” in Settings to see and be seen.')
@@ -95,7 +105,8 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
   };
   draw(presence.friends());
   const off = presence.subscribe(draw);
-  return { el: box, destroy: off };
+  const offSet = onSettings(() => draw(presence.friends()));
+  return { el: box, destroy: () => { off(); offSet(); } };
 }
 
 export function mountGames(nav: Nav): Screen {
@@ -240,6 +251,8 @@ export function mountSettings(nav: Nav): Screen {
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Family & friends'),
     h('div', { class: 'field' }, h('div', {}, 'Your name', h('small', {}, 'Shown in Friends online and at tables')),
       h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: '20', placeholder: 'Guest', value: settings().playerName, onchange: (e: Event) => update({ playerName: (e.target as HTMLInputElement).value.trim() }) })),
+    h('div', { class: 'field' }, h('div', {}, 'Family code', h('small', {}, 'Same secret code on every family phone. Without it you are not listed and see nobody')),
+      h('input', { class: 'codeinput', style: 'font-size:18px;width:170px', maxlength: '24', placeholder: 'not set', value: settings().familyCode, onchange: (e: Event) => update({ familyCode: (e.target as HTMLInputElement).value.trim() }) })),
     sw('Show me online', 'Appear in other people’s Friends online list while the app is open', 'showOnline'),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Volume'),
     vol('Card sounds', 'vSfx'), vol('Ambience (coming)', 'vAmbient'), vol('Music', 'vMusic'), vol('Celebrations', 'vCelebration'),

@@ -30,7 +30,7 @@ function applyClasses(): void {
 applyClasses();
 onSettings(applyClasses);
 // Friends online: join the shared lobby with the chosen name; re-announce when name / visibility change.
-const announce = (): void => { void presence.configure(settings().playerName, settings().showOnline); };
+const announce = (): void => { void presence.configure(settings().playerName, settings().showOnline, settings().familyCode); };
 announce();
 onSettings(announce);
 // No accidental zooming on iPhone (Safari ignores user-scalable=no): block double-tap zoom everywhere.

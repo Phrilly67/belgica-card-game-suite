@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6
+- Online is now a private family circle: set a Family code (home screen or Settings) and only phones with the same code see each other. Strangers and unnamed "Guest" entries no longer show up.
+- Family online is shown on the home screen with a one-tap "Play together" button.
+- Your own second device is labelled "your other device".
+
 ## 0.9.5
 - Fix: the family lobby ("Who is playing?") and other tall panels now scroll when they are taller than the screen.
 

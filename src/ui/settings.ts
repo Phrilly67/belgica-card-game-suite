@@ -18,6 +18,8 @@ export interface Settings {
   playerName: string;
   /** appear in other people's "Friends online" list */
   showOnline: boolean;
+  /** private family circle: only phones with the same code see each other online */
+  familyCode: string;
 }
 
 const KEY = 'bc.settings.v5';
@@ -37,7 +39,8 @@ export const defaults: Settings = {
   drawCount: 1,
   bigIndex: false,
   playerName: '',
-  showOnline: true
+  showOnline: true,
+  familyCode: ''
 };
 
 let current: Settings = (() => {
