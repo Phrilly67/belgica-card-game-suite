@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+- Hearts can now be played online with family: the host picks Hearts in the family lobby (4 players) and presses Start. Every player sees themselves at the bottom, with face-down fans for the others.
+- Only the host starts the next round; empty seats are filled by computer players.
+
 ## 0.9.2 — Static screens
 - Game screens no longer jump: the banner, the opponents' name row and the top bar have fixed heights (long text is cut with …, never wrapped), the toolbar keeps its size, and buttons that come and go (Play, Bel!, Pass, Finish…) are hidden in place instead of removed. Measured through a whole Trumps round: every bar stays at the same position.
 

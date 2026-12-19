@@ -122,6 +122,17 @@ export class TableHost {
     return this.state ? viewFor(this.state, seat) : null;
   }
 
+  /** Family tables: the host chose another game. Tell everybody, then give the seats and the open channels to that game's table. */
+  handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } {
+    this.send('*', 'lobby', { seats: this.lobby(), started: true, look: this.look, game: this.game });
+    const out = { room: this.room, hostId: this.hostId, seats: this.seats.map((s) => ({ ...s })), channels: this.channels.map((c) => c.ch), look: this.look, target: this.target };
+    if (this.aiTimer) clearTimeout(this.aiTimer);
+    this.channels.forEach((c) => c.off());
+    this.channels = [];
+    this.listeners.clear();
+    return out;
+  }
+
   // ----- message handling -----
   private send(to: string, kind: string, data: unknown): void {
     const m: Msg = { room: this.room, from: this.hostId, to, kind, data };
@@ -234,9 +245,16 @@ export class TableClient {
   nextRound(): void {
     this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'next', data: { token: this.token } });
   }
+  /** Hand this seat (channel, ids, token) to another game's client; this object then stops listening and will not close the channel. */
+  detach(): { ch: Channel; room: string; clientId: string; seat: number; token: string; hostId: string | undefined; look: Look | null } {
+    this.off();
+    this.detached = true;
+    return { ch: this.ch, room: this.room, clientId: this.clientId, seat: this.seat, token: this.token, hostId: this.hostId, look: this.look };
+  }
+  private detached = false;
   close(): void {
     this.off();
-    this.ch.close();
+    if (!this.detached) this.ch.close();
   }
   private handle(m: Msg): void {
     if (m.room !== this.room || (m.to !== this.clientId && m.to !== '*')) return;
