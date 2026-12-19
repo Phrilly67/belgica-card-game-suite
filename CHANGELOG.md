@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.8
+- Every game now has a ✕ Exit button in the top bar (Klondike, Spider, FreeCell, Rummy, Gin, Hearts, Trumps, Colour Rush, Bridge). It asks once, then returns to the game list; online games warn that the host leaving ends the table.
+- Groundwork for online play in the remaining games (shared seated-game host/client).
+
 ## 0.9.7 — online play regression fixes
 Found by running the real online path (relay, presence, invites, secure channel) against a local stand-in for the Realtime service, with four phones, up to 30% lost messages and a service outage.
 - Joining a table no longer fails when a message is lost: guests keep asking until the host answers (before: about half of joins under heavy loss never connected). A guest who asks again never takes a second seat.
