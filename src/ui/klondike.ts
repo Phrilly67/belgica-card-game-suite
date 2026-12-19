@@ -166,7 +166,7 @@ export function mountKlondike(nav: Nav): Screen {
     movesEl.textContent = String(s.moves);
     timeEl.textContent = fmtTime(elapsed);
     (undoBtn as HTMLButtonElement).disabled = !game.canUndo || over;
-    autoBtn.style.display = canAutoComplete(s) ? '' : 'none';
+    autoBtn.style.visibility = canAutoComplete(s) ? '' : 'hidden';
     drawSeg.replaceChildren(
       ...([1, 3] as const).map((n) =>
         h('button', { class: s.drawCount === n ? 'on' : '', onclick: () => { if (s.drawCount === n) return; update({ drawCount: n }); confirmNew(); } }, `Draw ${n}`)

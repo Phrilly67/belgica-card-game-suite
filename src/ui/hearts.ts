@@ -155,7 +155,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     else { banner.className = 'banner'; banner.textContent = `${NAMES[v.turn]} is thinking…`; }
     (playBtn as HTMLButtonElement).textContent = v.phase === 'pass' ? `Pass ${selected.length}/3` : 'Play card';
     playBtn.toggleAttribute('disabled', v.phase === 'pass' ? selected.length !== 3 : !(v.turn === 0 && selected.length === 1 && v.phase === 'play' && !show));
-    playBtn.style.display = v.phase === 'ended' ? 'none' : '';
+    playBtn.style.visibility = v.phase === 'ended' ? 'hidden' : '';
     if (v.phase === 'ended' && !show && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 800); }
     scheduleAi();
   }

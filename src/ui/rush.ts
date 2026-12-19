@@ -141,8 +141,8 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     else { banner.className = 'banner'; banner.textContent = lastMsg || `${nm(v.turn)} is thinking…`; }
     drawBtn.toggleAttribute('disabled', !mine || v.drewThis);
     drawBtn.textContent = v.pending ? `Draw ${v.pending}` : 'Draw';
-    passBtn.style.display = mine && v.drewThis ? '' : 'none';
-    belBtn.style.display = v.hand.length === 2 && v.phase === 'play' ? '' : 'none';
+    passBtn.style.visibility = mine && v.drewThis ? '' : 'hidden';
+    belBtn.style.visibility = v.hand.length === 2 && v.phase === 'play' ? '' : 'hidden';
     belBtn.className = armed ? 'btn primary' : 'btn'; belBtn.textContent = armed ? 'Bel! ✓' : 'Bel!';
     playBtn.toggleAttribute('disabled', !(mine && selected));
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 900); }

@@ -164,7 +164,7 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
       banner.textContent = !v.trick.length ? 'Your lead' : void_ ? `No ${SUIT_NAME[lead!].toLowerCase()}: you may play a trump` : 'Your turn · follow suit';
     } else { banner.className = 'banner'; banner.textContent = `${NAMES[v.turn]} is thinking…`; }
     playBtn.toggleAttribute('disabled', !(v.phase === 'play' && v.turn === 0 && selected.length === 1 && !show));
-    playBtn.style.display = v.phase === 'ended' ? 'none' : '';
+    playBtn.style.visibility = v.phase === 'ended' ? 'hidden' : '';
     if (v.phase === 'ended' && !show && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 800); }
     scheduleAi();
   }

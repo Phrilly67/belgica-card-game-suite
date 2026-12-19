@@ -184,7 +184,7 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const canKnock = myTurn && v.phase === 'play' && dwAfter !== null && dwAfter <= KNOCK_MAX && selected.id !== v.drawnFromDiscard;
     knockBtn.toggleAttribute('disabled', !canKnock);
     knockBtn.textContent = dwAfter === 0 ? 'Gin!' : 'Knock';
-    bigBtn.style.display = myTurn && v.phase === 'play' && v.hand.length === 11 && dwNow === 0 ? '' : 'none';
+    bigBtn.style.visibility = myTurn && v.phase === 'play' && v.hand.length === 11 && dwNow === 0 ? '' : 'hidden';
 
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 700); }
     scheduleAi();

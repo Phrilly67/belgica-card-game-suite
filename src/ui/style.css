@@ -350,3 +350,16 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .gc b { font: 700 16px var(--serif); color: var(--gold); }
 .gc span { font-size: 12px; opacity: .8; }
 .gc.on { border-color: var(--gold); background: rgba(230, 205, 138, .18); box-shadow: 0 0 12px rgba(230, 205, 138, .45); }
+
+/* ----- static layout: nothing in a game screen may change size while you play ----- */
+.stats { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 20px; line-height: 20px; }
+.stats > span { overflow: hidden; text-overflow: ellipsis; }
+.opps { flex-wrap: nowrap; height: 54px; align-items: stretch; overflow: visible; }
+.opps > .opp { flex: 1 1 0; min-width: 0; max-width: 150px; box-sizing: border-box; padding: 6px 6px; line-height: 1.25; }
+.opp b, .opp span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.opp b { height: 17px; }
+.opp span { height: 15px; }
+.board > .opps { height: auto; }
+.banner, .banner.me { box-sizing: border-box; height: 30px; line-height: 22px; min-height: 30px; padding-top: 4px; padding-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.banner.me { width: calc(100% - 24px); max-width: none; margin: 0 12px; }
+.toolbar { min-height: 66px; }
