@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3 — Smoother card movement everywhere
+- Deals now fan out one card at a time in Hearts, Bridge and Colour Rush (was: all cards at once); Spider's stock deal rolls across the ten columns.
+- Cards that arrive mid-game (e.g. after the Hearts pass) glide in from the table edge instead of appearing.
+- Hearts and Bridge tricks now complete their sweep to the winner before the cards are cleared (the clear used to cut the glide short).
+
 ## 0.7.2 — Invite button and Friends online
 - Family-table lobby: big gold **Invite players** button (share sheet) plus **Copy invite link**.
 - **Friends online**: live list of people with the app open (shared Realtime presence, no accounts, no database). Anyone hosting an open table shows a **Join table** button. Shown on the games screen and in the host lobby.

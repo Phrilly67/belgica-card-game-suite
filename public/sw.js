@@ -2,7 +2,7 @@
 // Rule: anything whose name does not change between releases (pages, *.json lists and manifests, sw.js)
 // is fetched from the network first and only falls back to the cache when offline. Only files with a
 // content hash in their name (assets/*) and artwork/music are served cache-first.
-const VERSION = 'bc-0.7.2';
+const VERSION = 'bc-0.7.3';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './manifest.webmanifest']))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 const cacheFirst = (url) => url.pathname.includes('/assets/') || /\.(webp|png|jpe?g|svg|m4a|mp3|ogg)$/i.test(url.pathname);

@@ -93,6 +93,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
     for (let i = 0; i < nCols; i++) mk(colX(i), L.tabY, '', '', `col${i}`);
   }
 
+  let dealing = false; // a Spider stock deal: stagger the ten cards across the columns
   function render(deal = false): void {
     if (!L.W) computeLayout();
     info.clear();
@@ -124,7 +125,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
         const natural = nd * dOff + Math.max(0, nu - 1) * uOff;
         if (natural > room) { const f = clamp(room / natural, 0.35, 1); dOff *= f; uOff *= f; }
         let y = L.tabY;
-        col.forEach((c, j) => { put(c.uid, colX(i), y, 20 + j, c.up, { k: 'col', i, idx: j }, deal ? order++ * 14 : 0, false, c.id); y += c.up ? uOff : dOff; });
+        col.forEach((c, j) => { put(c.uid, colX(i), y, 20 + j, c.up, { k: 'col', i, idx: j }, deal ? order++ * 14 : dealing ? i * 80 : 0, false, c.id); y += c.up ? uOff : dOff; });
       });
     }
     layer.prune(keep);
@@ -227,7 +228,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
   function dealSpider(): void {
     const r = SP.deal(sp);
     if (!r.ok) return fail(r.error);
-    sfx.deal(); commit(r.state);
+    sfx.deal(); dealing = true; commit(r.state); dealing = false;
   }
   /** second tap on the same selection: send it to the best place */
   function autoSend(): void {

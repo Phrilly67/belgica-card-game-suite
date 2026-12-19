@@ -107,7 +107,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     info.textContent = `Round ${state.round} · to ${state.target} · you ${state.scores[0]}${state.scores.slice(1).map((x, i) => ` · ${nm(i + 1).split(' ')[0]} ${x}`).join('')}`;
     oppEl.replaceChildren(...Array.from({ length: state.n - 1 }, (_, i) => i + 1).map((p) => h('div', { class: `opp${v.turn === p && v.phase === 'play' ? ' turn' : ''}` }, h('b', {}, nm(p)), h('span', {}, `${v.counts[p]} card${v.counts[p] === 1 ? '' : 's'}${v.counts[p] === 1 ? ' · BEL!' : ''}`))));
     const keep = new Set<string>();
-    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; face?: string } = {}): void => { keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from }, ex.face ?? id); };
+    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; face?: string; delay?: number } = {}): void => { keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from, delay: ex.delay }, ex.face ?? id); };
     const pilesY = Math.round(Math.max(8, (H - ch * 2.1 - m) * 0.42));
     pile.draw = { x: Math.round(W / 2 - cw - cw * 0.14), y: pilesY };
     pile.disc = { x: Math.round(W / 2 + cw * 0.14), y: pilesY };
@@ -120,7 +120,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     const ok = v.turn === 0 && v.phase === 'play' ? new Set(playable(v).map((c) => c.id)) : null;
     v.hand.forEach((c, i) => {
       const sel = selected === c.id, fp = fanAt(i, n, ch);
-      put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: !layer.has(c.id) ? { x: pile.draw.x, y: pile.draw.y, up: false } : undefined });
+      put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: !layer.has(c.id) ? { x: pile.draw.x, y: pile.draw.y, up: false } : undefined, delay: fresh ? i * 45 : 0 });
       const el = layer.el(c.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!ok && !ok.has(c.id));
     });
     layer.prune(keep);
