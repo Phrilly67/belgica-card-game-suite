@@ -62,7 +62,7 @@ export function mountHome(nav: Nav): Screen {
 }
 
 /** Live "Friends online" card: who has the app open right now, with Join on anyone hosting an open table. */
-export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined } = {}): { el: HTMLElement; destroy: () => void } {
+export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; onInvite?: (id: string) => void } = {}): { el: HTMLElement; destroy: () => void } {
   const box = h('div', { class: 'friends' });
   const invited = new Set<string>();
   const myName = (): string => settings().playerName.trim() || 'Guest';
@@ -75,7 +75,7 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined }
       if (opts.room) {
         // inside a table lobby: one tap sends them an invitation
         action = room
-          ? h('button', { class: `btn small${invited.has(f.id) ? '' : ' primary'}`, onclick: () => { presence.invite(f.id, room); invited.add(f.id); draw(presence.friends()); } }, invited.has(f.id) ? 'Invited ✓ (again)' : '+ Add to game')
+          ? h('button', { class: `btn small${invited.has(f.id) ? '' : ' primary'}`, onclick: () => { presence.invite(f.id, room); invited.add(f.id); opts.onInvite?.(f.id); draw(presence.friends()); } }, invited.has(f.id) ? 'Invited ✓ (again)' : '+ Add to game')
           : h('span', { class: 'muted' }, 'online');
       } else if (f.room) {
         action = h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'remote', room: f.room, name: myName() }) }, 'Join their game');
