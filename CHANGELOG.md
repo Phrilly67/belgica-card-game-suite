@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.4
+- Family table: the host now chooses "Computer players" (fill empty seats) or "Only us" (just the people who joined). Rummy needs at least 2 people for "Only us"; Hearts needs all 4 seats.
+
 ## 0.9.3
 - Hearts can now be played online with family: the host picks Hearts in the family lobby (4 players) and presses Start. Every player sees themselves at the bottom, with face-down fans for the others.
 - Only the host starts the next round; empty seats are filled by computer players.

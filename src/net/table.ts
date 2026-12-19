@@ -87,9 +87,24 @@ export class TableHost {
   lobby(): LobbySeat[] {
     return this.seats.map(({ kind, name, personality, connected }) => ({ kind, name, personality, connected }));
   }
-  /** Fill still-open seats with AI opponents and deal. */
+  /** Family tables: whether empty seats are played by the computer (default) or dropped so only the people at the table play. */
+  fillComputers = true;
+  setFill(on: boolean): void { this.fillComputers = on; this.changed(); }
+  humans(): number { return this.seats.filter((s) => s.kind === 'human').length; }
+  /** Without computer players: drop the empty seats and tell each guest its new seat number. */
+  private dropOpenSeats(): void {
+    this.seats = this.seats.filter((s) => s.kind !== 'open');
+    this.seats.forEach((s, i) => {
+      if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId) this.send(s.clientId, 'welcome', { seat: i, token: s.token });
+    });
+  }
+  /** Fill still-open seats with AI opponents (unless switched off) and deal. */
   start(seed = randomSeed()): void {
     if (this.needsGame && !this.game) return;
+    if (!this.fillComputers) {
+      if (this.humans() < 2) return;
+      this.dropOpenSeats();
+    }
     let k = 0;
     this.seats.forEach((s, i) => {
       if (s.kind === 'open') this.setSeatAi(i, PERSONALITIES[k++ % PERSONALITIES.length].id);
