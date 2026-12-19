@@ -74,7 +74,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
           show = null; sh.cards.forEach((t) => layer.remove(t.card.id));
           if (sh.cards.some((t) => points(t.card) > 0) && sh.winner !== 0) sfx.select();
           render();
-        }, settings().reduceMotion ? 80 : 520);
+        }, settings().reduceMotion ? 80 : 760);
       }, settings().reduceMotion ? 300 : 1000);
     } else { persist(); render(); }
   }
@@ -119,8 +119,8 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     const pts = (seat: number): number => v.taken[seat].reduce((a, c) => a + points(c), 0);
     oppEl.replaceChildren(...[1, 2, 3].map((p) => h('div', { class: `opp${v.turn === p && v.phase === 'play' ? ' turn' : ''}` }, h('b', {}, NAMES[p]), h('span', {}, `${v.handCounts[p]} cards · ${pts(p)} pts`))));
     const keep = new Set<string>();
-    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; s?: number } = {}): void => {
-      keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from, scale: ex.s }, id);
+    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; from?: { x: number; y: number; up?: boolean }; s?: number; delay?: number } = {}): void => {
+      keep.add(id); layer.place(id, { x, y, z, up, rot: ex.rot, from: ex.from, scale: ex.s, delay: ex.delay }, id);
     };
     // hand
     const n = v.hand.length, step = n > 1 ? Math.min(cw * 0.62, (W - 2 * m - cw * 1.35) / (n - 1)) : 0;
@@ -129,7 +129,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
     const legal = v.phase === 'play' && v.turn === 0 && !show ? new Set(legalPlays(v).map((c) => c.id)) : null;
     v.hand.forEach((c, i) => {
       const sel = selected.includes(c.id), fp = fanAt(i, n, ch);
-      put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh ? { x: W / 2, y: -ch, up: false } : undefined });
+      put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh || !layer.has(c.id) ? { x: W / 2, y: -ch, up: false } : undefined, delay: fresh ? i * 45 : 0 });
       const el = layer.el(c.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!legal && !legal.has(c.id));
     });
     // trick in the middle

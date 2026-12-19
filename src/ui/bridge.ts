@@ -81,7 +81,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
       showTimer = window.setTimeout(() => {
         const sh = show!, a = anchor(sh.winner);
         sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x, y: a.y, z: 500, up: true, scale: 0.5 }, t.card.id));
-        showTimer = window.setTimeout(() => { show = null; sh.cards.forEach((t) => layer.remove(t.card.id)); render(); }, settings().reduceMotion ? 80 : 520);
+        showTimer = window.setTimeout(() => { show = null; sh.cards.forEach((t) => layer.remove(t.card.id)); render(); }, settings().reduceMotion ? 80 : 760);
       }, settings().reduceMotion ? 300 : 1000);
     } else { persist(); render(); }
     return true;
@@ -135,9 +135,9 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
     oppEl.replaceChildren(...[1, 2, 3].map((p) => h('div', { class: `opp${state.turn === p && state.phase !== 'ended' ? ' turn' : ''}` },
       h('b', {}, `${SEAT_NAME[p]}${c && p === c.declarer ? ' · declarer' : c && p === dummySeat(c) ? ' · dummy' : ''}`), h('span', {}, `${state.hands[p].length} cards`))));
     const keep = new Set<string>();
-    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; s?: number; from?: { x: number; y: number; up?: boolean } } = {}): void => {
+    const put = (id: string, x: number, y: number, z: number, up: boolean, ex: { rot?: number; s?: number; from?: { x: number; y: number; up?: boolean }; delay?: number } = {}): void => {
       keep.add(id); const s = ex.s ?? 1;
-      layer.place(id, { x: x - (cw * (1 - s)) / 2, y: y - (ch * (1 - s)) / 2, z, up, scale: s, rot: ex.rot, from: ex.from }, id);
+      layer.place(id, { x: x - (cw * (1 - s)) / 2, y: y - (ch * (1 - s)) / 2, z, up, scale: s, rot: ex.rot, from: ex.from, delay: ex.delay }, id);
     };
     const canSee = (seat: number): boolean => seat === 0 || (state.phase !== 'bidding' && !!c && ((c.declarer % 2 === 0 && seat === 2) || (state.dummyUp && seat === dummySeat(c))));
     const hs = me();
@@ -149,7 +149,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
     const turnSeat = state.turn;
     sh.forEach((card, i) => {
       const sel = selected === card.id, fp = fanAt(i, n, ch);
-      put(card.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh ? { x: W / 2, y: -ch, up: false } : undefined });
+      put(card.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh || !layer.has(card.id) ? { x: W / 2, y: -ch, up: false } : undefined, delay: fresh ? i * 45 : 0 });
       const el = layer.el(card.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!legalNow && turnSeat === 0 && !legalNow.has(card.id));
     });
     // the second visible hand (North for you as declarer, or the dummy) in a face-up row at the top
