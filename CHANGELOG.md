@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.20
+- Removed the Christmas Gold deck (wrong deck). The High-Visibility Christmas deck you sent is already installed as "Belgica Christmas High-Visibility" (identical card for card).
+
 ## 0.9.19
 - Exit really exits: Klondike no longer re-saves the game as the screen closes, so the menu shows Play, not Continue.
 - New deck: Belgica Christmas Gold (brushed gold faces, holly corners, two ornate backs). Pick it under Decks.
