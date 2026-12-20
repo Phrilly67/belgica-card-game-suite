@@ -8,7 +8,7 @@ import { Channel, Msg, newId } from './transport';
 type Wire = Msg & { sid: string; esid?: string };
 interface Peer { pub: CryptoKey; key?: CryptoKey; host: boolean }
 
-const PUBLIC_KINDS = new Set(['lobby', '_key']);
+const PUBLIC_KINDS = new Set(['lobby', '_key', 'closed']); // 'closed' carries no secrets: it only says the table is gone (guests accept it only from the host they were seated by)
 const b64 = (u: Uint8Array): string => btoa(String.fromCharCode(...u));
 const unb64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const subtle = (): SubtleCrypto => globalThis.crypto.subtle;

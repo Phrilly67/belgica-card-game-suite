@@ -16,11 +16,15 @@ import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
 import { defaults, onSettings, settings, update } from './ui/settings';
 import { presence } from './net/presence';
+import { validateRoomCode } from './net/invites';
 import { h } from './ui/dom';
 import { sfx } from './ui/audio';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
+let route: Route = 'home';
+/** screens where nothing is in progress: an invitation may switch away from them without asking */
+const MENU_ROUTES: Route[] = ['home', 'games', 'join', 'decks', 'settings', 'stats', 'rummy-setup'];
 
 function applyClasses(): void {
   const s = settings();
@@ -47,11 +51,12 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
 
 const nav: Nav = {
-  go(route: Route, params: Record<string, unknown> = {}): void {
+  go(next: Route, params: Record<string, unknown> = {}): void {
+    route = next;
     current?.destroy();
     current?.el.remove();
     let s: Screen;
-    switch (route) {
+    switch (next) {
       case 'games': s = mountGames(nav); break;
       case 'klondike': s = mountKlondike(nav); break;
       case 'rummy-setup': s = mountRummySetup(nav); break;
@@ -65,7 +70,7 @@ const nav: Nav = {
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;
       case 'decks': s = mountDecks(nav); break;
       case 'settings': s = mountSettings(nav); break;
-      case 'join': s = mountJoin(nav, String(params.code ?? '')); break;
+      case 'join': s = mountJoin(nav, String(params.code ?? ''), String(params.error ?? '')); break;
       case 'stats': s = mountStats(nav); break;
       default: s = mountHome(nav);
     }
@@ -84,21 +89,36 @@ void (async () => {
     update({ deck: defaults.deck, back: getDeck(defaults.deck).defaultBack });
   }
   preloadDeck(settings().deck);
-  const code = new URLSearchParams(location.search).get('join');
-  if (code) nav.go('join', { code: code.toUpperCase().slice(0, 4) });
-  else nav.go('home');
+  // a direct link (?join=ABCD) is kept as a pending room: it survives onboarding (the name gate opens on top of the join screen)
+  // and is validated, never truncated
+  const linkCode = new URLSearchParams(location.search).get('join');
+  if (linkCode !== null) {
+    const v = validateRoomCode(linkCode);
+    nav.go('join', v.ok ? { code: v.code } : { code: '', error: `The link's table code is not valid. ${v.reason}` });
+  } else nav.go('home');
   presence.onInvite((i) => {
     document.querySelector('.invite-pop')?.remove();
     sfx.deal();
-    const pop = h('div', { class: 'overlay invite-pop', style: 'z-index:9000' }, h('div', { class: 'panel' },
+    const busy = !MENU_ROUTES.includes(route); // never pull someone out of a game without asking
+    const me = (): string => settings().playerName.trim() || 'Guest';
+    const answer = (accepted: boolean): void => presence.reply(i, accepted);
+    const join = (): void => { pop.remove(); answer(true); nav.go('rummy', { mode: 'remote', room: i.room, name: me() }); };
+    const decline = (): void => { pop.remove(); answer(false); };
+    const pop = h('div', { class: 'overlay invite-pop', 'data-invite': i.id, style: 'z-index:9000' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, 'Invitation'),
       h('h2', {}, `${i.from} is starting a family game`),
-      h('p', { class: 'muted' }, 'Tap Join to sit at their table. The host will choose the game.'),
+      h('p', { class: 'muted' }, busy ? 'You are in the middle of a game. If you join, you leave it.' : 'Tap Join to sit at their table. The host will choose the game.'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => pop.remove() }, 'Not now'),
-        h('button', { class: 'btn primary big', onclick: () => { pop.remove(); nav.go('rummy', { mode: 'remote', room: i.room, name: settings().playerName.trim() || 'Guest' }); } }, 'Join'))));
+        h('button', { class: 'btn', onclick: decline }, busy ? 'Stay in my game' : 'Not now'),
+        h('button', { class: 'btn primary big', onclick: () => {
+          if (!busy) return join();
+          pop.querySelector('.muted')!.textContent = 'Leave your current game and join this table? Your current game stays as it is if you can resume it.';
+          pop.querySelector('.row')!.replaceChildren(h('button', { class: 'btn', onclick: decline }, 'No, stay'), h('button', { class: 'btn primary', onclick: join }, 'Leave and join'));
+        } }, 'Join'))));
     document.body.append(pop);
+    window.setTimeout(() => pop.remove(), Math.max(0, i.expires - Date.now())); // an expired invitation disappears
   });
+  presence.onInviteCancelled((id) => { document.querySelector(`.invite-pop[data-invite="${id}"]`)?.remove(); });
   (window as unknown as { __nav: Nav }).__nav = nav; // handy for automated tests
   // Everyone registers a name once: it is what family see at online tables and in Family online (never "Guest").
   const goodName = (n: string): boolean => n.trim().length >= 2 && !/^(guest|host|you)$/i.test(n.trim());

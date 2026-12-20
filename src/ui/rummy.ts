@@ -3,7 +3,7 @@
 import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
-import { GameChoice, HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
+import { Claim, GameChoice, HostSnapshot, JoinStatus, LobbySeat, StartCheck, TableClient, TableHost } from '../net/table';
 import { MemoryHub, newRoomCode } from '../net/transport';
 import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
 import { FAN_DROP, fanAt } from './fan';
@@ -34,6 +34,16 @@ interface Controller {
   lobby(): { room: string; seats: LobbySeat[]; canStart: boolean; game: GameChoice | null; fill?: boolean } | null;
   chooseGame?(g: GameChoice, target: number): void;
   setFill?(on: boolean): void;
+  /** host: may the table start now, and who is waiting to take over a quiet player's seat */
+  startCheck?(): StartCheck;
+  claims?(): Claim[];
+  removeSeat?(i: number): void;
+  approveClaim?(clientId: string): void;
+  denyClaim?(clientId: string): void;
+  /** guest: the state of our own join (confirmed by the host) and the actions that go with it */
+  join?(): { status: JoinStatus; reason: string };
+  retry?(): void;
+  leave?(): void;
   start(): void;
   destroy(): void;
 }
@@ -58,6 +68,11 @@ class LocalController implements Controller {
   }
   chooseGame = (g: GameChoice, target: number) => this.host.setGame(g, target);
   setFill = (on: boolean) => this.host.setFill(on);
+  startCheck = () => this.host.startCheck();
+  claims = () => this.host.claims;
+  removeSeat = (i: number) => this.host.removeSeat(i);
+  approveClaim = (id: string) => this.host.approveClaim(id);
+  denyClaim = (id: string) => this.host.denyClaim(id);
   start = () => this.host.start();
   destroy = () => this.host.close();
 }
@@ -76,10 +91,14 @@ class RemoteController implements Controller {
   personalities = () => this.client.lobby.map((s) => s.personality);
   nextRound = () => this.client.nextRound();
   lobby() {
-    return this.client.started && this.client.view ? null : { room: this.room, seats: this.client.lobby, canStart: false, game: this.client.game };
+    return this.client.started && this.client.view && this.client.hasSeat ? null : { room: this.room, seats: this.client.lobby, canStart: false, game: this.client.game };
   }
+  join = () => ({ status: this.client.status, reason: this.client.rejectReason });
+  retry = () => this.client.retry();
+  leave = () => this.client.leave();
   start = () => undefined;
-  destroy = () => this.client.close();
+  // leaving the lobby screen releases the seat; going Back out of a running game keeps it, so the player can come back (✕ leaves for good)
+  destroy = () => { if (!this.client.view) this.client.leave(); this.client.close(); };
 }
 
 export interface RummyParams {
@@ -137,15 +156,18 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     client.onChange(() => {
       const lk = client.look; // the host's deck, card back and scene
       if (lk && listDecks().some((d) => d.id === lk.deck)) { preloadDeck(lk.deck); setLookOverride(lk); }
-      if (client.token) { try { localStorage.setItem(`bc.seat.${room}`, client.token); } catch { /* ignore */ } }
+      // only a seat the host confirmed is worth remembering; credentials of a seat that is gone are forgotten
+      try {
+        if (client.hasSeat && client.token) localStorage.setItem(`bc.seat.${room}`, client.token);
+        else if (client.status === 'rejected' || client.status === 'closed' || client.status === 'left') localStorage.removeItem(`bc.seat.${room}`);
+      } catch { /* ignore */ }
     });
     let handed = false;
     client.onChange(() => { // the host chose another game: move this seat over to it
       if (!handed && client.started && client.game?.id && HANDOFF_ROUTE[client.game.id] && client.seat >= 0) { handed = true; nav.go(HANDOFF_ROUTE[client.game.id], { online: { guest: client.detach() } }); }
     });
-    const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
-    join();
-    rejoin = join;
+    client.join(params.name || 'Guest', token);
+    rejoin = () => client.resync(); // a wake-up or reconnect asks again within the same attempt
     ctl = new RemoteController(client, room);
   } else {
     let snap: HostSnapshot | undefined;
@@ -166,7 +188,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       else if (ops[i - 1]) host.setSeatAi(i, ops[i - 1]);
     }
     if (params.share) for (const l of hostLinks(room)) { host.addChannel(l.channel); if (l.relay) relays.push(l.relay); }
-    if (params.share && params.invite?.length && !snap) for (const ms of [1500, 4500]) inviteTimers.push(window.setTimeout(() => params.invite!.forEach((id) => presence.invite(id, room)), ms));
+    if (params.share && params.invite?.length && !snap) inviteTimers.push(window.setTimeout(() => params.invite!.forEach((id) => presence.invite(id, room)), 1500)); // the invitation retries itself until acknowledged
     else host.addChannel(new MemoryHub().create());
     ctl = new LocalController(host, room);
     if (!snap && !params.share) host.start();
@@ -184,13 +206,16 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   const meldBtn = h('button', { class: 'btn primary', onclick: () => doMeld() }, 'Meld');
   const discardBtn = h('button', { class: 'btn', onclick: () => doDiscard() }, 'Discard');
   const roundEl = h('span', {});
+  // the screen's name stays neutral until the host has chosen a game
+  const titleEl = gameTitle(params.share || params.mode === 'remote' ? 'Family table' : 'Rummy');
+  let gameName: string | null = null;
   const layer = new SpriteLayer(layerEl);
   root.append(
     h('div', { class: 'topbar' },
       h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'),
-      h('div', { class: 'grow' }, gameTitle('Rummy'), h('div', { class: 'stats' }, roundEl)),
+      h('div', { class: 'grow' }, titleEl, h('div', { class: 'stats' }, roundEl)),
       h('button', { class: 'btn icon', 'aria-label': 'Sound check', onclick: () => sfx.meld() }, '♪'),
-      rulesButton('rummy'), exitButton(nav, SAVE, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'))
+      rulesButton('rummy'), exitButton(nav, SAVE, () => (params.share ? 'host' : params.mode === 'remote' ? 'guest' : 'solo'), () => ctl.leave?.())
     ),
     banner, board,
     h('div', { class: 'toolbar' }, sortBtn, meldBtn, discardBtn)
@@ -280,6 +305,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const v = ctl.view();
     if (lob || !v) return renderLobby(lob);
     root.querySelector('.lobby')?.remove();
+    root.classList.remove('inlobby');
+    titleEl.textContent = gameName ?? 'Rummy';
     if (!L.W) layout();
 
     const names = ctl.names();
@@ -562,49 +589,137 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
   const inviteNote = h('p', { class: 'note' });
   const invitedIds = new Set<string>(params.invite ?? []);
-  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined), onInvite: (id) => invitedIds.add(id) }) : null;
-  async function copyInvite(link: string, code: string): Promise<void> {
-    try { await navigator.clipboard.writeText(`Join my Belgica Cards table — code ${code}\n${link}`); inviteNote.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
-    catch { inviteNote.textContent = `Tell them the code: ${code}`; }
+  const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined), onInvite: (id) => invitedIds.add(id), seatedNames: () => (ctl.lobby()?.seats ?? []).filter((s) => s.kind === 'human').map((s) => s.name) }) : null;
+  async function copyInvite(link: string, code: string, lead = ''): Promise<void> {
+    try { await navigator.clipboard.writeText(`Join my Belgica Cards table — code ${code}\n${link}`); inviteNote.textContent = `${lead}Link and code copied: paste them into WhatsApp, Messages or email.`; }
+    catch { inviteNote.textContent = `${lead}Copy this link: ${link}  (or tell them the code: ${code})`; }
   }
+  /** Native sharing can only confirm that the share sheet was used; it cannot know whether anyone opened the link. */
   async function invite(link: string, code: string): Promise<void> {
     const text = `Join my Belgica Cards table — code ${code}`;
-    try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url: link }); return; } } catch { return; }
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Belgica Cards', text, url: link }); inviteNote.textContent = 'Shared. Whether they open it, I cannot tell from here: watch the list for them to appear.'; return; }
+      catch (e) {
+        if ((e as Error)?.name === 'AbortError') { inviteNote.textContent = 'Sharing was cancelled.'; return; }
+        await copyInvite(link, code, 'Sharing did not work here. '); return;
+      }
+    }
     await copyInvite(link, code);
   }
 
+  /** Invitees who were asked and have not taken a seat: starting now would give their seats to the computer. */
+  function waitingInvitees(seatNames: string[]): string[] {
+    const names = new Map(presence.friends().map((f) => [f.id, f.name]));
+    return presence.book.outstanding(room).map((i) => names.get(i.to) ?? 'Someone').filter((n) => !seatNames.includes(n));
+  }
   /** the host presses Start: Rummy deals here; another game takes over the seats and channels of this table */
-  function startChosen(): void {
+  function startChosen(force = false): void {
+    const chk = ctl.startCheck?.();
+    if (chk && !chk.ok) { inviteNote.textContent = chk.reason; sfx.error(); renderLobby(ctl.lobby()); return; } // the host enforces this too
+    const lob = ctl.lobby();
+    const humans = (lob?.seats ?? []).filter((s) => s.kind === 'human').map((s) => s.name);
+    const waiting = lob?.fill !== false && !force ? waitingInvitees(humans) : [];
+    if (waiting.length) {
+      const ov = h('div', { class: 'overlay', style: 'z-index:8000' }, h('div', { class: 'panel' },
+        h('h2', {}, 'Not everyone is here yet'),
+        h('p', { class: 'muted' }, `${waiting.join(', ')} ${waiting.length === 1 ? 'has' : 'have'} been invited but ${waiting.length === 1 ? 'has' : 'have'} not joined. If you start now, ${waiting.length === 1 ? 'that seat is' : 'those seats are'} played by the computer.`),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: () => ov.remove() }, 'Wait for them'),
+          h('button', { class: 'btn primary', onclick: () => { ov.remove(); startChosen(true); } }, 'Start with computers'))));
+      root.append(ov);
+      return;
+    }
+    const g = lob?.game;
+    if (g?.id && HANDOFF_ROUTE[g.id] && hostRef) {
+      const handoff = hostRef.handoff(); // null when the table is no longer eligible
+      if (!handoff) { inviteNote.textContent = hostRef.startCheck().reason; renderLobby(ctl.lobby()); return; }
+      presence.hosting(undefined);
+      nav.go(HANDOFF_ROUTE[g.id], { online: { host: handoff } });
+      return;
+    }
+    if (hostRef && !hostRef.startCheck().ok) return;
     presence.hosting(undefined);
-    const g = ctl.lobby()?.game;
-    if (g?.id && HANDOFF_ROUTE[g.id] && hostRef) { nav.go(HANDOFF_ROUTE[g.id], { online: { host: hostRef.handoff() } }); return; }
     ctl.start();
   }
 
+  function guestPanel(seats: LobbySeat[], chosen: GameChoice | null, status: ReturnType<typeof relayStateNote>): HTMLElement {
+    const jn = ctl.join?.() ?? { status: 'seated' as JoinStatus, reason: '' };
+    const hostName = seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host';
+    const seatRows = seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : s.reconnecting ? 'reconnecting…' : '✓ joined')));
+    const leave = h('button', { class: 'btn', onclick: () => { ctl.leave?.(); nav.go('games'); } }, 'Leave');
+    const editCode = h('button', { class: 'btn', onclick: () => { ctl.leave?.(); nav.go('join', { code: room }); } }, 'Edit code');
+    const retry = h('button', { class: 'btn primary', onclick: () => { ctl.retry?.(); render(); } }, 'Retry');
+    let title: string, body: string; let buttons: HTMLElement[] = [leave]; let showSeats = false;
+    switch (jn.status) {
+      case 'seated':
+        title = 'You are in!';
+        body = chosen ? `${hostName} chose ${chosen.name} (${chosen.detail}). Waiting for them to deal.` : `${hostName} is choosing the game…`;
+        showSeats = true; break;
+      case 'reconnecting':
+        title = 'Reconnecting…';
+        body = 'Lost touch with the table. Your seat is kept: this reconnects by itself.';
+        showSeats = true; break;
+      case 'pending':
+        title = 'Waiting for the host';
+        body = jn.reason || 'The host has to let you in.'; break;
+      case 'timeout':
+        title = 'No answer from table ' + room;
+        body = 'Nobody confirmed a seat. The code may be wrong, or the host has closed the table or has not opened it yet.';
+        buttons = [retry, editCode, leave]; break;
+      case 'rejected':
+        title = 'Could not join';
+        body = jn.reason || 'The table did not accept you.';
+        buttons = [retry, editCode, leave]; break;
+      case 'closed':
+        title = 'Table closed';
+        body = jn.reason || 'The host closed the table.'; break;
+      default:
+        title = `Joining table ${room}…`;
+        body = 'Waiting for the host to confirm your seat.';
+    }
+    return h('div', { class: 'overlay lobby guest' }, h('div', { class: 'panel' },
+      h('div', { class: 'eyebrow' }, 'Family table'),
+      h('h2', { style: 'margin:4px 0 8px' }, title),
+      h('p', { class: 'muted' }, body),
+      ...(showSeats ? seatRows : []), status,
+      h('div', { class: 'row' }, ...buttons)));
+  }
+  const relayStateNote = (): HTMLElement | null => null;
+
   function renderLobby(lob: ReturnType<Controller['lobby']>): void {
     root.querySelector('.lobby')?.remove();
+    root.classList.add('inlobby');
     if (!L.W) layout();
     // the empty table already shows a deck waiting to be dealt (removed again by the first real render)
     if (L.W) for (let i = 0; i < 6; i++) layer.place(`lobby-${i}`, { x: Math.round(L.W / 2 - L.cw / 2) + i * 1.5, y: Math.round(L.H * 0.2) - i * 1.5, z: 1 + i, up: false, rot: (i - 3) * 2 }, '');
     const seats = lob?.seats ?? [];
     const link = `${location.origin}${location.pathname}?join=${lob?.room ?? room}`;
     const code = lob?.room ?? room;
-    const status = relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet — this reconnects by itself.')
-      : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
-      : !ctl.isHost && waitedLong && !seats.length ? h('p', { class: 'note' }, 'Cannot find this table yet. Ask the host to keep the table screen open.')
-      : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null;
-    const seatRows = seats.map((s) => h('div', { class: 'seatrow' }, h('span', {}, s.name), h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : '✓ joined')));
     const chosen = lob?.game ?? null;
+    if (chosen) gameName = chosen.name;
+    titleEl.textContent = chosen?.name ?? 'Family table';
+    const status = relayState() === 'offline' ? h('p', { class: 'note' }, 'No connection to the table service. Check your internet: this reconnects by itself.')
+      : !onlineAvailable() ? h('p', { class: 'note' }, 'Online play is not switched on in this build: only browser tabs on this device can join.')
+      : relayState() === 'connecting' ? h('p', { class: 'note' }, 'Connecting…') : null;
+    const seatNames = seats.filter((s) => s.kind === 'human').map((s) => s.name);
+    const seatRows = seats.map((s, i) => h('div', { class: 'seatrow' }, h('span', {}, s.name),
+      s.kind === 'human' && s.reconnecting && i > 0
+        ? h('span', {}, h('span', { class: 'muted' }, 'reconnecting… '), h('button', { class: 'btn small', onclick: () => ctl.removeSeat?.(i) }, 'Remove'))
+        : h('span', { class: 'muted' }, s.kind === 'open' ? 'empty' : s.kind === 'ai' ? 'Computer' : s.reconnecting ? 'reconnecting…' : '✓ joined')));
+    const claims = ctl.claims?.() ?? [];
+    const claimRows = claims.map((c) => h('div', { class: 'seatrow' },
+      h('span', {}, `${c.name} wants ${seats[c.seat]?.name ?? 'a seat'}’s seat`),
+      h('span', {}, h('button', { class: 'btn small primary', onclick: () => ctl.approveClaim?.(c.clientId) }, 'Let in'), h('button', { class: 'btn small', onclick: () => ctl.denyClaim?.(c.clientId) }, 'No'))));
     const fill = lob?.fill !== false;
-    const joined = seats.filter((s) => s.kind === 'human').length;
+    const joined = seats.filter((s) => s.kind === 'human' && !s.reconnecting).length;
     const hearts = chosen?.id === 'hearts';
-    const needMore = !fill && (hearts ? joined < seats.length : joined < 2);
+    const chk = ctl.startCheck?.() ?? { ok: true, reason: '' };
     const el = ctl.isHost
       ? h('div', { class: 'overlay lobby' }, h('div', { class: 'panel' },
           h('div', { class: 'eyebrow' }, 'Family table'),
           h('h2', { style: 'margin:4px 0 8px' }, 'Who is playing?'),
           h('p', { class: 'muted' }, '1. Tap “+ Add to game” next to family who are online.  2. When they have joined, choose the game.  3. Tap Start.'),
-          ...seatRows, status,
+          ...seatRows, ...claimRows, status,
           friendsBox ? friendsBox.el : null,
           h('h3', { style: 'margin:14px 0 6px;font:700 16px var(--serif);color:var(--gold)' }, 'Choose the game'),
           h('div', { class: 'gamechoice' }, ...MP_GAMES.filter((g) => !('seats' in g) || (seats.length === g.seats && (fill || joined === g.seats))).map((g) => h('button', { class: `gc${chosen?.id === g.id ? ' on' : ''}`, onclick: () => { ctl.chooseGame?.({ id: g.id, name: g.name, detail: g.detail }, g.target); } },
@@ -614,23 +729,17 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
           h('div', { class: 'gamechoice' },
             h('button', { class: `gc${fill ? ' on' : ''}`, onclick: () => ctl.setFill?.(true) }, h('b', {}, 'Computer players'), h('span', {}, 'fill the empty seats')),
             h('button', { class: `gc${fill ? '' : ' on'}`, onclick: () => ctl.setFill?.(false) }, h('b', {}, 'Only us'), h('span', {}, 'just the people here'))),
-          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => startChosen() }, !chosen ? 'Choose a game to start' : needMore ? (hearts ? 'Hearts needs all 4 seats filled' : 'Wait for at least 2 players') : `Start ${chosen.name}`); b.toggleAttribute('disabled', !chosen || needMore); return b; })(),
+          (() => { const b = h('button', { class: 'btn primary big invitebtn', onclick: () => startChosen() }, !chosen ? 'Choose a game to start' : !chk.ok ? chk.reason : `Start ${chosen.name}`); b.toggleAttribute('disabled', !chosen || !chk.ok); return b; })(),
           h('p', { class: 'note' }, fill ? 'Empty seats are played by the computer.' : 'Only the people who have joined will play.'),
           h('div', { class: 'row' },
-            h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite by message'),
+            h('button', { class: 'btn small', onclick: () => invite(link, code) }, 'Invite to this table'),
             h('button', { class: 'btn small', onclick: () => { presence.hosting(undefined); nav.go('games'); } }, 'Cancel')),
           inviteNote,
-          h('p', { class: 'note' }, `Table code ${code} — only needed if someone joins by hand.`)))
-      : h('div', { class: 'overlay lobby guest' }, h('div', { class: 'panel' },
-          h('div', { class: 'eyebrow' }, 'Family table'),
-          h('h2', { style: 'margin:4px 0 8px' }, 'You are in!'),
-          h('p', { class: 'muted' }, chosen
-            ? `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} chose ${chosen.name} (${chosen.detail}). Waiting for them to deal.`
-            : `${seats[0]?.name && seats[0].kind === 'human' ? seats[0].name : 'The host'} is choosing the game…`),
-          ...seatRows, status,
-          h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Leave'))));
+          h('p', { class: 'note' }, `Table code ${code}: the four characters a guest types to join by hand. (The family code in Settings is a different thing.)`)))
+      : guestPanel(seats, chosen, status as never);
     root.append(el);
     if (ctl.isHost && params.share) presence.hosting(lob?.room ?? room);
+    void joined; void hearts; void seatNames;
   }
 
   // ---------- input ----------
@@ -782,8 +891,6 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   if (params.share || params.mode === 'remote') { void keepAwake(); document.addEventListener('visibilitychange', onVisible); }
   let wasOffline = false;
   relays.forEach((r) => { r.onStatus = (st) => { if (st === 'offline') wasOffline = true; else if (st === 'online' && wasOffline) { wasOffline = false; rejoin?.(); } render(); }; });
-  let waitedLong = false;
-  if (params.mode === 'remote') setTimeout(() => { waitedLong = true; if (ctl.lobby() && !ctl.view()) render(); }, 9000);
   const relayState = (): RelayStatus | null => (relays.length ? (relays.some((r) => r.status === 'offline') ? 'offline' : relays.every((r) => r.status === 'online') ? 'online' : 'connecting') : null);
 
   requestAnimationFrame(() => {
