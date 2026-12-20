@@ -92,6 +92,11 @@ export class HeartsHost {
   private handle(m: Msg): void {
     if (m.room !== this.room || (m.to !== this.hostId && m.to !== '*')) return;
     const d = m.data as Record<string, unknown>;
+    // a returning phone (a new session holding the seat's token) takes over the seat; only the seat's current session may act
+    if (m.kind === 'hjoin') {
+      const k = this.seats.findIndex((s) => s.kind === 'human' && s.token === d.token && s.clientId !== this.hostId);
+      if (k >= 0 && this.seats[k].clientId !== m.from) this.seats[k] = { ...this.seats[k], clientId: m.from };
+    }
     const i = this.seats.findIndex((s) => s.clientId === m.from && s.token === d.token);
     if (i < 0) return;
     if (m.kind === 'hjoin') this.sendView(i);

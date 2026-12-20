@@ -17,6 +17,7 @@ import { getStats } from './stats';
 import { sfx } from './audio';
 import { Friend, presence } from '../net/presence';
 import { onlineAvailable } from '../net/connect';
+import { validateRoomCode } from '../net/invites';
 
 const shell = (cls = ''): { root: HTMLElement; env: Environment } => {
   const root = h('section', { class: `screen ${cls}` });
@@ -60,13 +61,13 @@ export function mountHome(nav: Nav): Screen {
     friendsBox ? null : h('p', { class: 'note', style: 'margin-top:10px' }, 'Klondike · Rummy · Gin · Hearts · Spider · FreeCell · Bridge · UNO'),
     friendsBox ? h('div', { class: 'homefriends' }, friendsBox.el) : null,
     h('div', { class: 'stack', style: 'margin-top:12px' },
-      h('button', { class: 'btn invite-friends', onclick: () => void inviteFriends(inviteNote) }, '👋 Invite friends')),
+      h('button', { class: 'btn invite-friends', onclick: () => void inviteFriends(inviteNote) }, '👋 Share Belgica Cards')),
     inviteNote));
   return { el: root, destroy: () => { friendsBox?.destroy(); env.destroy(); } };
 }
 
 /** Live "Friends online" card: who has the app open right now, with Join on anyone hosting an open table. */
-export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; onInvite?: (id: string) => void } = {}): { el: HTMLElement; destroy: () => void } {
+export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; onInvite?: (id: string) => void; seatedNames?: () => string[] } = {}): { el: HTMLElement; destroy: () => void } {
   const box = h('div', { class: 'friends' });
   const invited = new Set<string>();
   const myName = (): string => settings().playerName.trim() || 'Guest';
@@ -78,9 +79,16 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
       const room = opts.room?.();
       if (opts.room) {
         // inside a table lobby: one tap sends them an invitation
-        action = room
-          ? h('button', { class: `btn small${invited.has(f.id) ? '' : ' primary'}`, onclick: () => { presence.invite(f.id, room); invited.add(f.id); opts.onInvite?.(f.id); draw(presence.friends()); } }, invited.has(f.id) ? 'Invited ✓ (again)' : '+ Add to game')
-          : h('span', { class: 'muted' }, 'online');
+        const send = (): void => { presence.invite(f.id, room!); invited.add(f.id); opts.onInvite?.(f.id); draw(presence.friends()); };
+        const cur = room ? presence.book.latest(f.id, room) : undefined;
+        const seated = !!opts.seatedNames?.().some((n) => n === f.name);
+        // what we say is only what we know: "delivered" needs the other app's acknowledgement, "joined" needs the host's roster
+        const label = !room ? 'online' : seated ? 'Joined ✓' : !cur ? '' : ({ sending: 'Sending…', delivered: 'Delivered', accepted: 'Accepted: joining…', declined: 'Declined', failed: 'Could not reach them', expired: 'Expired', cancelled: '' } as Record<string, string>)[cur.state];
+        const again = cur && ['declined', 'failed', 'expired', 'cancelled'].includes(cur.state);
+        action = !room ? h('span', { class: 'muted' }, 'online')
+          : seated ? h('span', { class: 'muted' }, label)
+          : !cur ? h('button', { class: 'btn small primary', onclick: send }, '+ Add to game')
+          : h('span', { class: 'invstate' }, h('span', { class: `muted inv-${cur.state}` }, label), again ? h('button', { class: 'btn small', onclick: send }, 'Invite again') : cur.state === 'delivered' || cur.state === 'accepted' ? h('button', { class: 'btn small ghost', onclick: send }, 'Resend') : null);
       } else if (f.room) {
         action = h('button', { class: 'btn primary small', onclick: () => nav.go('rummy', { mode: 'remote', room: f.room, name: myName() }) }, 'Join their game');
       } else {
@@ -93,7 +101,7 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
       const inp = h('input', { class: 'codeinput', style: 'font-size:18px;width:170px;letter-spacing:0', maxlength: '24', placeholder: 'family code', 'aria-label': 'Family code' }) as HTMLInputElement;
       box.replaceChildren(
         h('div', { class: 'friendshead' }, h('b', {}, 'Family online')),
-        h('p', { class: 'muted' }, 'Pick one secret family code and use it on every family phone.'),
+        h('p', { class: 'muted' }, 'Pick one secret family code and use it on every family phone. It only lets family see each other online: it is not a table code.'),
         h('div', { class: 'row' }, inp, h('button', { class: 'btn primary small', onclick: () => { if (inp.value.trim().length >= 4) update({ familyCode: inp.value.trim() }); else inp.placeholder = 'at least 4 characters'; } }, 'Save')));
       return;
     }
@@ -106,7 +114,8 @@ export function friendsPanel(nav: Nav, opts: { room?: () => string | undefined; 
   draw(presence.friends());
   const off = presence.subscribe(draw);
   const offSet = onSettings(() => draw(presence.friends()));
-  return { el: box, destroy: () => { off(); offSet(); } };
+  const offBook = presence.book.onChange(() => draw(presence.friends()));
+  return { el: box, destroy: () => { off(); offSet(); offBook(); } };
 }
 
 export function mountGames(nav: Nav): Screen {
@@ -195,15 +204,28 @@ export function mountRummySetup(nav: Nav): Screen {
   return { el: root, destroy: () => env.destroy() };
 }
 
-export function mountJoin(nav: Nav, prefill = ''): Screen {
+export function mountJoin(nav: Nav, prefill = '', error = ''): Screen {
   const { root, env } = shell();
-  const code = h('input', { class: 'codeinput', maxlength: '4', placeholder: 'CODE', value: prefill, autocapitalize: 'characters', autocomplete: 'off' });
-  const name = h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:220px', placeholder: 'Your name', value: settings().playerName || 'Guest', maxlength: '20' });
+  const code = h('input', { class: 'codeinput', maxlength: '8', placeholder: 'CODE', value: prefill, autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'aria-label': 'Table code' }) as HTMLInputElement;
+  const name = h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:220px', placeholder: 'Your name', value: settings().playerName, maxlength: '20', 'aria-label': 'Your name' }) as HTMLInputElement;
+  const msg = h('p', { class: 'note', style: 'min-height:1.4em;color:#ffb4a8' }, error);
+  // a link can open this screen before the player has registered: the name field fills itself once they have
+  let nameTouched = false;
+  name.addEventListener('input', () => { nameTouched = true; });
+  const offSettings = onSettings((s) => { if (!nameTouched && s.playerName) name.value = s.playerName; });
+  const go = (): void => {
+    const v = validateRoomCode(code.value);
+    if (!v.ok) { msg.textContent = v.reason; sfx.error(); return; }
+    const n = (name.value || settings().playerName).trim().replace(/\s+/g, ' ');
+    if (n.length < 2 || /^(guest|host|you)$/i.test(n)) { msg.textContent = 'Type your name first (at least 2 letters).'; sfx.error(); return; }
+    nav.go('rummy', { mode: 'remote', room: v.code, name: n });
+  };
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   root.append(header(nav, 'Join a table'), h('div', { class: 'center' },
-    h('p', { class: 'muted' }, 'Enter the four-letter code from the host’s screen.'), code, name,
-    h('button', { class: 'btn primary big', onclick: () => { const c = code.value.trim().toUpperCase(); if (c.length === 4) nav.go('rummy', { mode: 'remote', room: c, name: name.value.trim() || 'Guest' }); } }, 'Join'),
-    h('p', { class: 'note' }, 'Ask the host for the code, or open the invite link they send you.')));
-  return { el: root, destroy: () => env.destroy() };
+    h('p', { class: 'muted' }, 'Enter the four-character table code from the host’s screen.'), code, name, msg,
+    h('button', { class: 'btn primary big', onclick: go }, 'Join'),
+    h('p', { class: 'note' }, 'This is the table code, shown on the host’s table screen or in their invite link. It is not the family code from Settings: that one only lets family see each other online.')));
+  return { el: root, destroy: () => { offSettings(); env.destroy(); } };
 }
 
 export function mountDecks(nav: Nav): Screen {

@@ -405,3 +405,9 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 /* the exit button: gold, the one way out of a game */
 .exitbtn { background: linear-gradient(180deg, #f6e3a1 0%, #d9b45a 55%, #b78a2c 100%); color: #3a1208; border-color: #f1d98f; box-shadow: 0 0 0 1px rgba(90, 60, 10, .7), 0 2px 8px rgba(0, 0, 0, .45); font-weight: 800; }
 .exitbtn:active { filter: brightness(.92); }
+
+/* waiting in a family table: nothing of the game itself is shown yet */
+.inlobby .toolbar { display: none; }
+.invstate { display: inline-flex; align-items: center; gap: 8px; }
+.invstate .inv-declined, .invstate .inv-failed, .invstate .inv-expired { color: #ffb4a8; }
+.invstate .inv-delivered, .invstate .inv-accepted { color: var(--gold); }

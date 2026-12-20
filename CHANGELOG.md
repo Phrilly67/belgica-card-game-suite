@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.0 (preview, not released)
+Multiplayer reliability (Issue #1).
+- A guest is "joined" only after the current host confirmed a seat for that attempt. Join states: joining, waiting for host, joined, reconnecting, refused (full / already started), timed out (Retry, Edit code, Leave), table closed.
+- Explicit Leave is authenticated and idempotent and frees the seat at once. Phones that vanish are marked reconnecting after 12 s and (in the lobby) released after 45 s. Returning players reclaim their seat with their token (replaced on every reclaim, so older sessions stop working). Nobody is seated by name alone; a fresh session at a full table asks the host, who can let them in, refuse, or remove a stale seat.
+- The host enforces start rules for every start and every hand-off: Only us needs connected people within the game's real limits (Hearts 4, Rummy/UNO 2 to 4); reconnecting players are not counted. Starting with computers warns about invitees who have not joined.
+- Host closing the table tells the guests ("Table closed"); silence from the host shows "Reconnecting…".
+- Invitations have an id, recipient, table session and expiry; retries reuse the id; the recipient acknowledges, accepts or declines; the host sees Sending / Delivered / Accepted / Declined / Could not reach / Expired and Joined only from the roster. Closing or starting the table cancels open invitations. An invitation never pulls someone out of a game without asking.
+- Join links: the pending room survives onboarding, the name fills in after registration, codes are normalised and validated (exactly 4 characters from the code alphabet, never truncated). Clearer wording: "Share Belgica Cards" (the app) vs "Invite to this table"; table code vs family code.
+- The table screen stays neutral ("Family table") until a game is chosen, and gameplay buttons are hidden while waiting.
+
 ## 0.9.20
 - Removed the Christmas Gold deck (wrong deck). The High-Visibility Christmas deck you sent is already installed as "Belgica Christmas High-Visibility" (identical card for card).
 

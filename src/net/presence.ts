@@ -3,10 +3,11 @@
 // "Show me online" is on. A host with an open table also advertises its 4-letter code so others can tap Join.
 import { FAST_RECONNECT, relayConfig } from './realtime';
 import { newId } from './transport';
+import { Invite, InviteBook, InviteInbox, InviteState, ROOM_CODE } from './invites';
 
 export interface Friend { id: string; name: string; room?: string; me: boolean }
 interface PresenceMeta { name: string; room?: string }
-export interface Invite { to: string; from: string; room: string; game: string }
+export type { Invite, InviteState };
 interface PCh {
   on(type: 'presence', f: { event: string }, cb: () => void): PCh;
   on(type: 'broadcast', f: { event: string }, cb: (p: { payload: unknown }) => void): PCh;
@@ -31,14 +32,28 @@ class Presence {
   private list: Friend[] = [];
   private starting = false;
   private inviteFns = new Set<(i: Invite) => void>();
-  private seen = new Map<string, number>();
+  private cancelFns = new Set<(id: string) => void>();
+  private inbox = new InviteInbox();
+  private session = newId(6);
+  private retryTimer: ReturnType<typeof setInterval> | null = null;
+  /** sender side: every invitation, its retries and what we actually know about it */
+  readonly book = new InviteBook((kind, inv) => this.broadcast(kind, inv));
+  private broadcast(event: string, payload: unknown): void {
+    if (!this.ch || !this.ready) return; // not sent: the invitation stays "sending" until an acknowledgement proves otherwise
+    void this.ch.send({ type: 'broadcast', event, payload }).catch(() => undefined);
+  }
   /** called when someone invites *you* to their table */
   onInvite(fn: (i: Invite) => void): () => void { this.inviteFns.add(fn); return () => this.inviteFns.delete(fn); }
-  /** invite one online friend (by presence id) to your open table */
-  invite(toId: string, room: string, game = 'rummy'): void {
-    if (!this.ch || !this.ready) return;
-    const send = (): void => { void this.ch?.send({ type: 'broadcast', event: 'invite', payload: { to: toId, from: this.name, room, game } satisfies Invite }).catch(() => undefined); };
-    send(); setTimeout(send, 2500); // broadcasts can be lost: the second copy is ignored by the receiver if the first arrived
+  /** called when an invitation you were shown is withdrawn (the table closed or started) */
+  onInviteCancelled(fn: (id: string) => void): () => void { this.cancelFns.add(fn); return () => this.cancelFns.delete(fn); }
+  /** you answered an invitation: the sender learns whether you accepted or declined */
+  reply(inv: Invite, accepted: boolean): void { this.broadcast('invite-reply', { id: inv.id, to: inv.fromId, accepted }); }
+  /** invite one online friend (by presence id) to your open table; a second call is a deliberate resend with a new id */
+  invite(toId: string, room: string, game = 'rummy'): Invite | null {
+    if (!this.ch || !this.ready) return null;
+    const inv = this.book.send(toId, this.name, this.id, room, game, this.session);
+    if (!this.retryTimer) this.retryTimer = setInterval(() => { this.book.tick(); if (!this.book.hasPending() && this.retryTimer) { clearInterval(this.retryTimer); this.retryTimer = null; } }, 1000);
+    return inv;
   }
 
   available = (): boolean => !!relayConfig();
@@ -72,7 +87,10 @@ class Presence {
   }
 
   /** Advertise (or stop advertising) an open table. */
-  hosting(room: string | undefined): void { this.room = room; this.push(); }
+  hosting(room: string | undefined): void {
+    if (!room && this.room) this.book.cancelRoom(this.room); // the table closed or started: open invitations are void
+    this.room = room; this.push();
+  }
 
   private async start(): Promise<void> {
     const cfg = relayConfig();
@@ -85,12 +103,19 @@ class Presence {
       this.ch = this.client.channel(`belgica-cards:lobby:${this.code}`, { config: { presence: { key: this.id }, broadcast: { self: false } } });
       this.ch.on('presence', { event: 'sync' }, () => this.sync()).on('broadcast', { event: 'invite' }, (p) => {
         const i = p.payload as Invite;
-        if (i && i.to === this.id && /^[A-Z0-9]{4}$/.test(i.room)) {
-          const key = `${i.from}:${i.room}`;
-          if (this.seen.get(key) && Date.now() - this.seen.get(key)! < 6000) return;
-          this.seen.set(key, Date.now());
-          this.inviteFns.forEach((f) => f(i));
-        }
+        if (!i || i.to !== this.id || typeof i.id !== 'string' || !ROOM_CODE.test(i.room)) return;
+        const r = this.inbox.receive(i);
+        if (r === 'new' || r === 'duplicate') this.broadcast('invite-ack', { id: i.id, to: i.fromId }); // acknowledge every copy: the sender may have missed the first ack
+        if (r === 'new') this.inviteFns.forEach((f) => f(i));
+      }).on('broadcast', { event: 'invite-ack' }, (p) => {
+        const a = p.payload as { id?: string; to?: string };
+        if (a && a.to === this.id && typeof a.id === 'string') this.book.ack(a.id);
+      }).on('broadcast', { event: 'invite-reply' }, (p) => {
+        const a = p.payload as { id?: string; to?: string; accepted?: boolean };
+        if (a && a.to === this.id && typeof a.id === 'string') { this.book.ack(a.id); this.book.reply(a.id, !!a.accepted); }
+      }).on('broadcast', { event: 'invite-cancel' }, (p) => {
+        const i = p.payload as Invite;
+        if (i && i.to === this.id && typeof i.id === 'string' && this.inbox.cancel(i.id)) this.cancelFns.forEach((f) => f(i.id));
       }).subscribe((s) => {
         this.ready = s === 'SUBSCRIBED';
         if (this.ready) this.push();
