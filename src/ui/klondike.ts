@@ -7,7 +7,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, clamp, fmtTime, h } from './dom';
 import { Environment } from './env';
 import { Jester, QUIPS, celebrate } from './fx';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { clearEnded, exitButton, gameTitle, isEnded, rulesButton } from './exit';
 import { Nav } from './nav';
 import { onSettings, settings, update } from './settings';
 import { SpriteLayer } from './sprites';
@@ -17,6 +17,7 @@ const SAVE = 'bc.klondike.v1';
 type Where = { loc: Loc | { k: 'stock' }; idx: number; len: number };
 
 export function mountKlondike(nav: Nav): Screen {
+  clearEnded(SAVE);
   const root = h('section', { class: 'screen' });
   const env = new Environment(root, true);
   const scoreEl = h('b', {}, '0');
@@ -55,6 +56,7 @@ export function mountKlondike(nav: Nav): Screen {
   let slots: HTMLElement[] = []; // [stock, f0..f3, t0..t6]
 
   function saveGame(): void {
+    if (isEnded(SAVE)) return;
     try {
       localStorage.setItem(SAVE, JSON.stringify({ state: game.state, elapsed, started }));
     } catch { /* storage full or private mode */ }
@@ -206,7 +208,6 @@ export function mountKlondike(nav: Nav): Screen {
     jester.pick(QUIPS.start);
   }
 
-  let cancelled = false;
   function confirmNew(force = false): void {
     if (force || !started || over) return newDeal();
     const ov = h('div', { class: 'overlay' },
@@ -458,7 +459,7 @@ export function mountKlondike(nav: Nav): Screen {
   return {
     el: root,
     destroy() {
-      if (!cancelled) saveGame();
+      saveGame();
       stopTimer();
       ro.disconnect();
       offSettings();
