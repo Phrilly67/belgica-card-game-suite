@@ -4,7 +4,13 @@ import { Nav } from './nav';
 import { RULES } from './rules';
 
 /** Ending a game throws its saved state away, so the next time you start it you get a fresh one. */
+const ended = new Set<string>();
+/** True once the player has ended this game: nothing may save it again until a new game starts. */
+export const isEnded = (key: string): boolean => ended.has(key);
+export const clearEnded = (key: string): void => { ended.delete(key); };
+
 function endGame(key: string): void {
+  ended.add(key);
   const wipe = (): void => { try { localStorage.removeItem(key); } catch { /* ignore */ } };
   wipe();
   window.setTimeout(wipe, 400); // in case a computer move was still being saved as the screen closed

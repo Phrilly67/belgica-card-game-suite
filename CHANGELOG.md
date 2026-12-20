@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.19
+- Exit really exits: Klondike no longer re-saves the game as the screen closes, so the menu shows Play, not Continue.
+- New deck: Belgica Christmas Gold (brushed gold faces, holly corners, two ornate backs). Pick it under Decks.
+
 ## 0.9.18
 - One way out of a game: the gold ✕ at the top right. The extra "Cancel" button at the bottom of Klondike, Spider and FreeCell is gone (tapping an empty spot still drops a card selection).
 
