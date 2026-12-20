@@ -31,7 +31,6 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
   const info1 = h('span', {}), info2 = h('span', {});
   const undoBtn = h('button', { class: 'btn', onclick: () => undo() }, '↶ Undo');
   const hintBtn = h('button', { class: 'btn', onclick: () => showHint() }, '✦ Hint');
-  const cancelBtn = h('button', { class: 'btn', onclick: () => cancel() }, '✕ Cancel');
   const finishBtn = h('button', { class: 'btn primary', style: 'display:none', onclick: () => autoFinish() }, '✓ Finish');
   root.append(
     h('div', { class: 'topbar' },
@@ -39,7 +38,7 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
       h('div', { class: 'grow' }, gameTitle((kind === 'freecell' ? 'FreeCell' : 'Spider')), h('div', { class: 'stats' }, info1, info2)),
       h('button', { class: 'btn', onclick: () => confirmNew() }, 'New'), rulesButton(kind), exitButton(nav, KEY(kind))),
     board,
-    h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, finishBtn));
+    h('div', { class: 'toolbar' }, undoBtn, hintBtn, finishBtn));
 
   let fc: FC.FState = FC.newGame(1);
   let sp: SP.SState = SP.newGame(1, 1);
@@ -328,18 +327,6 @@ export function mountSolitaire(nav: Nav, params: SolParams): Screen {
           h('button', { class: 'btn primary', onclick: () => { ov.remove(); fresh(); } }, 'Yes, play again'))));
       root.append(ov);
     }, settings().reduceMotion ? 200 : 1400);
-  }
-
-  /** Cancel: drops a card selection if there is one, otherwise offers to cancel (abandon) the whole game. */
-  function cancel(): void {
-    if (sel) { sel = null; sfx.select(); render(); return; }
-    const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
-      h('h2', {}, 'Cancel this game?'),
-      h('p', { class: 'muted' }, started && !over ? 'Your progress in this game will be discarded.' : 'Leave this table and go back to the games.'),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => ov.remove() }, 'Keep playing'),
-        h('button', { class: 'btn primary', onclick: () => { ov.remove(); try { localStorage.removeItem(KEY(kind)); } catch { /* ignore */ } nav.go('games'); } }, 'Cancel game'))));
-    root.append(ov);
   }
 
   function confirmNew(): void {
