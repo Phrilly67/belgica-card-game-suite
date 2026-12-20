@@ -144,6 +144,7 @@ export class TableHost {
 
   /** Family tables: the host chose another game. Tell everybody, then give the seats and the open channels to that game's table. */
   handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } {
+    if (!this.fillComputers) this.dropOpenSeats(); // "Only us": the game has just the people who joined
     this.send('*', 'lobby', { seats: this.lobby(), started: true, look: this.look, game: this.game });
     const out = { room: this.room, hostId: this.hostId, seats: this.seats.map((s) => ({ ...s })), channels: this.channels.map((c) => c.ch), look: this.look, target: this.target };
     this.stopBeat();

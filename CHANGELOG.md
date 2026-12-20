@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.17
+- UNO can now be played online with family: pick UNO in the table lobby (2-4 players; computer players fill empty seats, or choose Only us). The host starts, everybody sees their own hand, the 5-second Uno! call and penalty run on the host for every player.
+- Shared seated-game host/client (GameHost/GameClient) with the same reliability layer as Hearts; the next online games plug into it.
+- Leaving an online table no longer wipes a saved single-player Hearts/UNO game.
+
 ## 0.9.16
 - Rummy: rules text and the turn hint now say you can go out by putting all your cards on the table one by one (meld or add to melds), no final discard needed. (The engine already allowed it; covered by a test run.)
 

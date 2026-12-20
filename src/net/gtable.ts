@@ -13,7 +13,7 @@ export interface GameAdapter<S, V, A> {
   fresh(target: number, seed: number): S;
   next(s: S): S;
   view(s: S, seat: number): V;
-  apply(s: S, seat: number, a: A): { ok: true; state: S } | { ok: false; error: string };
+  apply(s: S, seat: number, a: A, names: string[]): { ok: true; state: S } | { ok: false; error: string };
   isEnded(s: S): boolean;
   isMatchOver(s: S): boolean;
   /** the computer's next move, if it is a computer seat's turn */
@@ -22,6 +22,8 @@ export interface GameAdapter<S, V, A> {
   after?(s: S, isAi: (seat: number) => boolean): S;
   /** extra pause before the next computer move (a trick has just been swept away) */
   sweep?(s: S): boolean;
+  /** a rule with a clock: e.g. UNO's five seconds. When it runs out the host applies `action` for `seat`. */
+  deadline?(s: S): { seat: number; ms: number; action: A; key: string } | null;
 }
 
 export interface GSnapshot<S> { seats: Seat[]; state: S | null; target: number }
@@ -37,6 +39,8 @@ export class GameHost<S, V, A> {
   private channels: { ch: Channel; off: () => void }[] = [];
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private dl: ReturnType<typeof setTimeout> | null = null;
+  private dlKey = '';
 
   constructor(readonly ad: GameAdapter<S, V, A>, s: HostSetup, private aiNames: string[], snapshot?: GSnapshot<S>) {
     this.room = s.room; this.hostId = s.hostId; this.look = s.look; this.target = snapshot?.target ?? s.target;
@@ -53,12 +57,12 @@ export class GameHost<S, V, A> {
     return [...humans, ...rest].slice(0, n).map((x) => ({ ...x }));
   }
   /** a single-device game: you in seat 0, computer players in the rest */
-  static solo<S, V, A>(ad: GameAdapter<S, V, A>, aiNames: string[], name: string, target: number, snapshot?: GSnapshot<S>): GameHost<S, V, A> {
+  static solo<S, V, A>(ad: GameAdapter<S, V, A>, aiNames: string[], name: string, target: number, resume?: S | null): GameHost<S, V, A> {
     const hostId = newId();
     const seats: Seat[] = [{ kind: 'human', name, clientId: hostId, token: newId(24), connected: true },
       ...Array.from({ length: ad.seats - 1 }, (_, i) => ({ kind: 'ai' as const, name: aiNames[i % aiNames.length], connected: true }))];
-    const h = new GameHost(ad, { room: 'solo', hostId, seats, channels: [], look: null, target }, aiNames, snapshot);
-    if (snapshot) h.seats[0] = { ...h.seats[0], clientId: hostId, kind: 'human', connected: true, name };
+    const h = new GameHost(ad, { room: 'solo', hostId, seats, channels: [], look: null, target }, aiNames);
+    if (resume) h.state = resume;
     return h;
   }
   get token(): string { return this.seats[0].token ?? ''; }
@@ -68,7 +72,7 @@ export class GameHost<S, V, A> {
   setLook(l: Look): void { this.look = l; this.changed(); }
   viewForSeat = (seat: number): V | null => (this.state ? this.ad.view(this.state, seat) : null);
   onChange(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  close(): void { if (this.timer) clearTimeout(this.timer); this.channels.forEach((c) => { c.off(); c.ch.close(); }); this.channels = []; this.listeners.clear(); }
+  close(): void { if (this.timer) clearTimeout(this.timer); if (this.dl) clearTimeout(this.dl); this.channels.forEach((c) => { c.off(); c.ch.close(); }); this.channels = []; this.listeners.clear(); }
 
   /** fill empty seats with computer players, deal and (after a short pause so guests have arrived) tell everybody */
   begin(): void {
@@ -86,11 +90,27 @@ export class GameHost<S, V, A> {
     this.changed();
   }
 
+  private watchDeadline(st: S | null): void {
+    const d = st && !this.ad.isEnded(st) ? this.ad.deadline?.(st) ?? null : null;
+    const key = d?.key ?? '';
+    if (key === this.dlKey) return;
+    this.dlKey = key;
+    if (this.dl) clearTimeout(this.dl);
+    this.dl = null;
+    if (!d) return;
+    this.dl = setTimeout(() => {
+      const cur = this.state;
+      if (!cur || this.ad.isEnded(cur) || this.ad.deadline?.(cur)?.key !== key) return;
+      const r = this.ad.apply(cur, d.seat, d.action, this.names());
+      if (r.ok) { this.state = this.after(r.state); this.changed(); }
+    }, d.ms);
+  }
+
   /** the one entry point for every human action (the host's own seat included) */
   act(seat: number, token: string, a: A): string | null {
     const s = this.seats[seat];
     if (!this.state || !s || s.kind !== 'human' || s.token !== token) return 'Not your seat';
-    const r = this.ad.apply(this.state, seat, a);
+    const r = this.ad.apply(this.state, seat, a, this.names());
     if (!r.ok) return r.error;
     this.state = this.after(r.state);
     this.changed();
@@ -124,6 +144,7 @@ export class GameHost<S, V, A> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const st = this.state;
+    this.watchDeadline(st);
     if (!st || this.ad.isEnded(st)) return;
     const mv = this.ad.ai(st, this.isAi);
     if (!mv) return;
@@ -133,7 +154,7 @@ export class GameHost<S, V, A> {
       if (!cur || this.ad.isEnded(cur)) return;
       const m2 = this.ad.ai(cur, this.isAi);
       if (!m2) return;
-      const r = this.ad.apply(cur, m2.seat, m2.action);
+      const r = this.ad.apply(cur, m2.seat, m2.action, this.names());
       if (r.ok) { this.state = this.after(r.state); this.changed(); }
     }, wait);
   }
