@@ -13,7 +13,9 @@ export interface RState {
 export type RAction = { t: 'play'; id: string; colour?: Suit; bel?: boolean } | { t: 'draw' } | { t: 'pass' } | { t: 'uno' } | { t: 'penalty' };
 export const UNO_SECONDS = 5;
 export type RResult = { ok: true; state: RState } | { ok: false; error: string };
-export interface RView { seat: number; hand: Card[]; counts: number[]; top: Card; colour: Suit; turn: number; dir: 1 | -1; pending: number; drewThis: boolean; phase: RState['phase']; drawCount: number; scores: number[]; last: string; owes: number | null }
+export interface RView { seat: number; hand: Card[]; counts: number[]; top: Card; colour: Suit; turn: number; dir: 1 | -1; pending: number; drewThis: boolean; phase: RState['phase']; drawCount: number; scores: number[]; last: string; owes: number | null;
+  /** public table facts (the top of the discard pile is visible to everybody) */
+  discard: Card[]; round: number; target: number; n: number; winner: number | null; roundPts: number; version: number }
 
 export const isJoker = (c: Card): boolean => c.id.startsWith('JK');
 const joker = (n: number): Card => ({ id: `JK${n}`, suit: 'S', rank: 0 });
@@ -32,7 +34,8 @@ export function newRound(seed: number, n: number, round = 1, scores: number[] = 
 export const nextRound = (s: RState): RState => newRound((s.seed * 1103515245 + 12345) >>> 0, s.n, s.round + 1, s.scores, s.target);
 
 export const viewFor = (s: RState, seat: number): RView => ({ seat, hand: s.hands[seat].slice(), counts: s.hands.map((h) => h.length), top: s.discard[s.discard.length - 1], colour: s.colour,
-  turn: s.turn, dir: s.dir, pending: s.pending, drewThis: s.drewThis, phase: s.phase, drawCount: s.draw.length, scores: s.scores.slice(), last: s.last, owes: s.owes ?? null });
+  turn: s.turn, dir: s.dir, pending: s.pending, drewThis: s.drewThis, phase: s.phase, drawCount: s.draw.length, scores: s.scores.slice(), last: s.last, owes: s.owes ?? null,
+  discard: s.discard.slice(-4), round: s.round, target: s.target, n: s.n, winner: s.winner, roundPts: s.roundPts, version: s.version });
 
 export function canPlay(v: { top: Card; colour: Suit; pending: number }, c: Card): boolean {
   if (isJoker(c) || c.rank === 1) return true;

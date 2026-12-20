@@ -99,8 +99,11 @@ export interface RummyParams {
 const MP_GAMES = [
   { id: 'rummy-100', name: 'Rummy', detail: 'first to 100', target: 100 },
   { id: 'rummy-500', name: 'Rummy 500', detail: 'first to 500', target: 500 },
-  { id: 'hearts', name: 'Hearts', detail: '4 players · first to 100', target: 100, seats: 4 }
+  { id: 'hearts', name: 'Hearts', detail: '4 players · first to 100', target: 100, seats: 4 },
+  { id: 'rush', name: 'UNO', detail: '2–4 players · first to 100', target: 100 }
 ];
+/** games that leave this lobby for their own table screen */
+const HANDOFF_ROUTE: Record<string, 'hearts' | 'rush'> = { hearts: 'hearts', rush: 'rush' };
 
 export function hasSavedRummy(): boolean {
   try {
@@ -138,7 +141,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     });
     let handed = false;
     client.onChange(() => { // the host chose another game: move this seat over to it
-      if (!handed && client.started && client.game?.id === 'hearts' && client.seat >= 0) { handed = true; nav.go('hearts', { online: { guest: client.detach() } }); }
+      if (!handed && client.started && client.game?.id && HANDOFF_ROUTE[client.game.id] && client.seat >= 0) { handed = true; nav.go(HANDOFF_ROUTE[client.game.id], { online: { guest: client.detach() } }); }
     });
     const join = (): void => client.join(params.name || 'Guest', token ?? (client.token || undefined));
     join();
@@ -574,7 +577,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   function startChosen(): void {
     presence.hosting(undefined);
     const g = ctl.lobby()?.game;
-    if (g?.id === 'hearts' && hostRef) { nav.go('hearts', { online: { host: hostRef.handoff() } }); return; }
+    if (g?.id && HANDOFF_ROUTE[g.id] && hostRef) { nav.go(HANDOFF_ROUTE[g.id], { online: { host: hostRef.handoff() } }); return; }
     ctl.start();
   }
 
