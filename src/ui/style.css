@@ -401,3 +401,7 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .rulebox-m { font: 600 17px/1.3 var(--serif); }
 @keyframes ruleIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .rulebox { animation: none; } }
+
+/* the exit button: gold, the one way out of a game */
+.exitbtn { background: linear-gradient(180deg, #f6e3a1 0%, #d9b45a 55%, #b78a2c 100%); color: #3a1208; border-color: #f1d98f; box-shadow: 0 0 0 1px rgba(90, 60, 10, .7), 0 2px 8px rgba(0, 0, 0, .45); font-weight: 800; }
+.exitbtn:active { filter: brightness(.92); }

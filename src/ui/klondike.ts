@@ -26,7 +26,6 @@ export function mountKlondike(nav: Nav): Screen {
   const board = h('div', { class: 'board' }, layerEl);
   const undoBtn = h('button', { class: 'btn', onclick: () => undo() }, '↶ Undo');
   const hintBtn = h('button', { class: 'btn', onclick: () => showHint() }, '✦ Hint');
-  const cancelBtn = h('button', { class: 'btn', onclick: () => cancelGame() }, '✕ Cancel');
   const autoBtn = h('button', { class: 'btn primary', style: 'display:none', onclick: () => autoFinish() }, '✓ Finish');
   const drawSeg = h('div', { class: 'seg' });
   const jester = new Jester(root);
@@ -40,7 +39,7 @@ export function mountKlondike(nav: Nav): Screen {
       rulesButton('klondike'), exitButton(nav, SAVE)
     ),
     board,
-    h('div', { class: 'toolbar' }, cancelBtn, undoBtn, hintBtn, autoBtn, drawSeg)
+    h('div', { class: 'toolbar' }, undoBtn, hintBtn, autoBtn, drawSeg)
   );
 
   // ---------- state ----------
@@ -208,17 +207,6 @@ export function mountKlondike(nav: Nav): Screen {
   }
 
   let cancelled = false;
-  function cancelGame(): void {
-    const ov = h('div', { class: 'overlay' },
-      h('div', { class: 'panel' },
-        h('h2', {}, 'Cancel this game?'),
-        h('p', { class: 'muted' }, started && !over ? 'Your progress in this game will be discarded.' : 'Leave this table and go back to the games.'),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn', onclick: () => ov.remove() }, 'Keep playing'),
-          h('button', { class: 'btn primary', onclick: () => { ov.remove(); cancelled = true; try { localStorage.removeItem(SAVE); } catch { /* ignore */ } nav.go('games'); } }, 'Cancel game'))));
-    root.append(ov);
-  }
-
   function confirmNew(force = false): void {
     if (force || !started || over) return newDeal();
     const ov = h('div', { class: 'overlay' },

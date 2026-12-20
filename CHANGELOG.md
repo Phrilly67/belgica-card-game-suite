@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.18
+- One way out of a game: the gold ✕ at the top right. The extra "Cancel" button at the bottom of Klondike, Spider and FreeCell is gone (tapping an empty spot still drops a card selection).
+
 ## 0.9.17
 - UNO can now be played online with family: pick UNO in the table lobby (2-4 players; computer players fill empty seats, or choose Only us). The host starts, everybody sees their own hand, the 5-second Uno! call and penalty run on the host for every player.
 - Shared seated-game host/client (GameHost/GameClient) with the same reliability layer as Hearts; the next online games plug into it.
