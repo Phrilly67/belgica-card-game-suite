@@ -2,7 +2,7 @@
 // and a remote seat. It only ever renders the RummyView it is given: it cannot see other hands.
 import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
-import { RummyAction, RummyView, canLayOff, classify } from '../games/rummy/engine';
+import { RummyAction, RummyView, canLayOff, classify, layOffOrder } from '../games/rummy/engine';
 import { GameChoice, HostSnapshot, LobbySeat, TableClient, TableHost } from '../net/table';
 import { MemoryHub, newRoomCode } from '../net/transport';
 import { RelayStatus, clientLink, hostLinks, onlineAvailable } from '../net/connect';
@@ -480,14 +480,23 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     counter(pileXY.discard.x + 4 - Math.min(3, v.discard.length - 1) * 3, pileXY.discard.y + ch - 21, `${v.discard.length}`);
 
     // lay-off targets (glow when exactly one selected card fits)
-    const one = selected.size === 1 && myTurn && v.phase === 'play' ? byId.get([...selected][0]) : undefined;
+    const sel = selected.size > 0 && myTurn && v.phase === 'play' ? [...selected].map((id) => byId.get(id)!).filter(Boolean) : [];
     for (const ml of v.melds) {
       const r = meldRects.get(ml.id);
       if (!r) continue;
-      const ok = !!one && canLayOff(ml, one);
+      const order = sel.length ? layOffOrder(ml, sel) : null;
+      const ok = !!order;
       const hit = h('div', { class: `meld-hit${ok ? ' ok' : ''}` });
       Object.assign(hit.style, { left: `${r.x - 3}px`, top: `${r.y - 3}px`, width: `${r.w + 6}px`, height: `${r.h + 6}px`, zIndex: '900' });
-      if (ok) hit.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (act({ t: 'layoff', id: one!.id, meldId: ml.id })) { selected.clear(); sfx.meld(); } });
+      hit.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (!myTurn || v.phase !== 'play') return showError(v.turn === v.me ? 'Draw a card first' : 'Wait for your turn');
+        if (!order) return showError(sel.length ? 'That card does not fit this meld' : 'Select a card from your hand, then tap a meld to add it');
+        let all = true;
+        for (const c of order) if (!act({ t: 'layoff', id: c.id, meldId: ml.id })) { all = false; break; }
+        selected.clear();
+        if (all) sfx.meld();
+      });
       layerEl.append(hit);
       hitEls.push(hit);
     }

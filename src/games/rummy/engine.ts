@@ -115,6 +115,22 @@ export function canLayOff(meld: Meld, card: Card): boolean {
   return !!c && c.kind === meld.kind;
 }
 
+/** Order in which `cards` can all be added to `meld` one by one, or null if some can't. */
+export function layOffOrder(meld: Meld, cards: Card[]): Card[] | null {
+  let cur: Meld = { ...meld, cards: meld.cards.slice() };
+  const left = cards.slice();
+  const out: Card[] = [];
+  while (left.length) {
+    const i = left.findIndex((c) => canLayOff(cur, c));
+    if (i < 0) return null;
+    const c = left.splice(i, 1)[0];
+    const r = classify([...cur.cards, c])!;
+    cur = { ...cur, cards: r.cards };
+    out.push(c);
+  }
+  return out;
+}
+
 // ---------- state transitions ----------
 
 function endRound(s: RummyState, winner: number | null): void {

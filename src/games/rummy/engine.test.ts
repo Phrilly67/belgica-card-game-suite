@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardFromId } from '../../core/cards';
-import { RummyState, applyAction, canLayOff, classify, handSize, newRound, orderRun, viewFor } from './engine';
+import { RummyState, applyAction, canLayOff, layOffOrder, classify, handSize, newRound, orderRun, viewFor } from './engine';
 import { chooseAction } from './ai';
 
 const C = (...ids: string[]) => ids.map(cardFromId);
@@ -103,5 +103,15 @@ describe('AI self-play', () => {
       if (s.phase === 'ended') finished++;
     }
     expect(finished).toBeGreaterThan(290);
+  });
+});
+
+describe('lay-off ordering', () => {
+  it('adds several cards to a run in the right order, and rejects misfits', () => {
+    const meld = { id: 1, kind: 'run' as const, owner: 0, cards: ['5H', '6H', '7H'].map(cardFromId) };
+    const order = layOffOrder(meld, ['9H', '8H'].map(cardFromId));
+    expect(order?.map((c) => c.id)).toEqual(['8H', '9H']);
+    expect(layOffOrder(meld, ['9H', '2S'].map(cardFromId))).toBeNull();
+    expect(layOffOrder(meld, ['10H'].map(cardFromId))).toBeNull();
   });
 });

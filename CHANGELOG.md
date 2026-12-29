@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.21
+- Rummy: add cards to melds already on the table more easily — select one or several cards and tap a meld (it glows when they fit); tapping a meld that doesn't fit now explains why.
+
 ## 0.9.20
 - Removed the Christmas Gold deck (wrong deck). The High-Visibility Christmas deck you sent is already installed as "Belgica Christmas High-Visibility" (identical card for card).
 
