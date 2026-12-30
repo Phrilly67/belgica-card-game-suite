@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.33
+- Shithead Swedish move: you can now turn over the top deck card on any turn, also onto a pile. If it is too low you pick up the whole pile including that card.
+
 ## 0.9.32
 - Settings (deck, card back, scene, names, volumes), stats and saved games are now also backed up in IndexedDB and restored automatically if the phone clears the app's storage; the app asks the browser to keep its storage.
 

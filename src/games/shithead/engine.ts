@@ -184,11 +184,13 @@ export function applyAction(state: SState, seat: number, a: SAction, expectedVer
     return { ok: true, state: s };
   }
   if (a.t === 'flip') {
-    // Swedish move: on a free turn (empty pile) you may turn over the top card of the stock and play it
-    if (s.opening !== null || s.pile.length || s.mustFollow) return { ok: false, error: 'You can only turn the top card when the pile is empty' };
+    // Swedish move: turn over the top card of the stock and play it. If it does not fit you pick up the whole pile, card included.
+    if (s.opening !== null) return { ok: false, error: 'Open with the lowest card first' };
     if (!s.stock.length) return { ok: false, error: 'The deck is empty' };
     const c = s.stock.shift()!;
+    const fits = canPlayRank(c.rank, s.pile, s.mustFollow, null);
     s.pile.push(c);
+    if (!fits) { pickUp(s, seat, 'Turned a card that did not fit: picks up the pile'); return { ok: true, state: s }; }
     settle(s, seat, c.rank);
     return { ok: true, state: s };
   }

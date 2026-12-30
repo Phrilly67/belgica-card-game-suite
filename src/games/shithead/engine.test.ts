@@ -114,14 +114,15 @@ describe('Shithead rules', () => {
     expect(done.ok && done.state.phase === 'play' && done.state.opening !== null).toBe(true);
     if (done.ok) expect(applyAction(done.state, done.state.turn, { t: 'swap', handId: 'x', upId: 'y' }).ok).toBe(false);
   });
-  it('flip: with an empty pile the top stock card is played; refused when the pile has cards', () => {
+  it('flip: top stock card is played; if it is too low you pick up the whole pile', () => {
     const s = newGame(9, 3, 1, 0, false);
     s.opening = null; s.pile = [];
-    const top = s.stock[0], n = s.stock.length;
     const r = applyAction(s, s.turn, { t: 'flip' });
     expect(r.ok).toBe(true);
-    if (r.ok) { expect(r.state.pile.some((c) => c.id === top.id) || r.state.burned > 0).toBe(true); expect(r.state.stock.length).toBeLessThan(n); }
-    const t = structuredClone(s); t.pile = [s.stock[1]];
-    expect(applyAction(t, t.turn, { t: 'flip' }).ok).toBe(false);
+    const t = structuredClone(s); t.pile = [{ id: '13S', rank: 13, suit: 'S' } as never]; t.stock.unshift({ id: '3D', rank: 3, suit: 'D' } as never);
+    const hand = t.hands[t.turn].length;
+    const r2 = applyAction(t, t.turn, { t: 'flip' });
+    expect(r2.ok).toBe(true);
+    if (r2.ok) { expect(r2.state.pile.length).toBe(0); expect(r2.state.hands[t.turn].length).toBe(hand + 2); }
   });
 });
