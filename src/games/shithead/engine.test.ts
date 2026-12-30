@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { cardFromId, mulberry32 } from '../../core/cards';
-import { SState, applyAction, canPlayRank, newGame } from './engine';
+import { SState, aiSwapAll, applyAction, canPlayRank, newGame } from './engine';
 import { chooseAction } from './ai';
 import { viewFor } from './engine';
 
 const norm = (id: string): string => id.replace(/^A/, '1').replace(/^J/, '11').replace(/^Q/, '12').replace(/^K/, '13');
 const C = (ids: string): ReturnType<typeof cardFromId>[] => (ids ? ids.split(' ').map((x) => cardFromId(norm(x))) : []);
 function base(over: Partial<SState> = {}): SState {
-  return { round: 1, seed: 1, n: 3, dealer: 0, hands: [C('9H KS'), C('4C 5D'), C('QH')], up: [[], [], []], down: [[], [], []], stock: C('3S 3H 3D 3C'), pile: [], turn: 0, phase: 'play', opening: null,
+  return { round: 1, seed: 1, n: 3, dealer: 0, hands: [C('9H KS'), C('4C 5D'), C('QH')], up: [[], [], []], down: [[], [], []], stock: C('3S 3H 3D 3C'), pile: [], turn: 0, phase: 'play', ready: [true, true, true, true], opening: null,
     mustFollow: false, out: [], shithead: null, burned: 0, version: 0, lastNote: '', ...over };
 }
 describe('Shithead rules', () => {
   it('deals 3+3+3 and the lowest card opens', () => {
-    const s = newGame(7, 4);
+    const s = newGame(7, 4, 1, 0, false);
     expect(s.hands.every((h) => h.length === 3) && s.up.every((u) => u.length === 3) && s.down.every((d) => d.length === 3)).toBe(true);
     expect(s.stock.length).toBe(52 - 36);
     expect(s.hands[s.turn].some((c) => (c.rank === 1 ? 14 : c.rank) === s.opening)).toBe(true);
@@ -86,7 +86,7 @@ describe('Shithead rules', () => {
     try {
       let finished = 0;
       for (let seed = 1; seed <= 40; seed++) {
-        let s = newGame(seed * 97, 2 + (seed % 3));
+        let s = newGame(seed * 97, 2 + (seed % 3), 1, 0, false);
         for (let i = 0; i < 6000 && s.phase !== 'ended'; i++) {
           const a = chooseAction(viewFor(s, s.turn));
           const r = applyAction(s, s.turn, a);
@@ -97,5 +97,21 @@ describe('Shithead rules', () => {
       }
       expect(finished).toBeGreaterThanOrEqual(38);
     } finally { Math.random = real; }
+  });
+  it('players swap hand and face-up cards before play; the opener is found afterwards', () => {
+    let s = newGame(5, 3);
+    expect(s.phase).toBe('swap');
+    expect(applyAction(s, 0, { t: 'play', ids: [s.hands[0][0].id] }).ok).toBe(false);
+    const h0 = s.hands[0][0], u0 = s.up[0][0];
+    const r = applyAction(s, 0, { t: 'swap', handId: h0.id, upId: u0.id });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.up[0].some((c) => c.id === h0.id) && r.state.hands[0].some((c) => c.id === u0.id)).toBe(true);
+    expect(applyAction(r.state, 0, { t: 'swap', handId: 'nope', upId: u0.id }).ok).toBe(false);
+    s = aiSwapAll(r.state, [1, 2]);
+    expect(s.phase).toBe('swap');
+    const done = applyAction(s, 0, { t: 'ready' });
+    expect(done.ok && done.state.phase === 'play' && done.state.opening !== null).toBe(true);
+    if (done.ok) expect(applyAction(done.state, done.state.turn, { t: 'swap', handId: 'x', upId: 'y' }).ok).toBe(false);
   });
 });
