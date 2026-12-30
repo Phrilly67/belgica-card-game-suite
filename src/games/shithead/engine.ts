@@ -1,5 +1,6 @@
 // Shithead (Philip's house rules). Pure and DOM-free.
 //  * 2–4 players. Each gets 3 cards face down, 3 face up on top of those, and 3 in hand; the rest is the stock.
+//  * Before play starts every player may swap cards between their hand and their face-up cards, then presses Ready.
 //  * Opening: left of the dealer starts if they hold a 3 — otherwise the next player holding one — and so on; if nobody has a 3, the lowest card (4, 5…) opens.
 //    The opener must play that lowest rank (any number of copies).
 //  * Play the same rank or higher (Ace high); several cards of one rank can go together. Afterwards draw back up to three while the stock lasts.
@@ -18,19 +19,19 @@ export const HAND_MIN = 3;
 export interface SState {
   round: number; seed: number; n: number; dealer: number;
   hands: Card[][]; up: Card[][]; down: Card[][]; stock: Card[]; pile: Card[];
-  turn: number; phase: 'play' | 'ended'; opening: number | null; mustFollow: boolean;
+  turn: number; phase: 'swap' | 'play' | 'ended'; ready: boolean[]; opening: number | null; mustFollow: boolean;
   out: number[]; shithead: number | null; burned: number; version: number; lastNote: string;
 }
 export interface SView {
   seat: number; n: number; round: number; hand: Card[]; up: Card[][]; downCounts: number[]; handCounts: number[]; stockCount: number; pile: Card[];
-  turn: number; phase: SState['phase']; opening: number | null; mustFollow: boolean; out: number[]; shithead: number | null; burned: number; lastNote: string; version: number;
+  turn: number; phase: SState['phase']; ready: boolean[]; opening: number | null; mustFollow: boolean; out: number[]; shithead: number | null; burned: number; lastNote: string; version: number;
 }
-export type SAction = { t: 'play'; ids: string[] } | { t: 'pickup' } | { t: 'blind'; index: number };
+export type SAction = { t: 'play'; ids: string[] } | { t: 'pickup' } | { t: 'blind'; index: number } | { t: 'swap'; handId: string; upId: string } | { t: 'ready' };
 export type SRes = { ok: true; state: SState } | { ok: false; error: string };
 
 const sortHand = (h: Card[]): Card[] => h.sort((a, b) => rv(a) - rv(b) || a.suit.localeCompare(b.suit));
 
-export function newGame(seed: number, n = 4, round = 1, dealer = 0): SState {
+export function newGame(seed: number, n = 4, round = 1, dealer = 0, swap = true): SState {
   const d = shuffle(standardDeck(), mulberry32(seed));
   let k = 0;
   const take = (c: number): Card[] => { const x = d.slice(k, k + c); k += c; return x; };
@@ -39,19 +40,41 @@ export function newGame(seed: number, n = 4, round = 1, dealer = 0): SState {
   for (let p = 0; p < n; p++) up.push(take(3));
   for (let p = 0; p < n; p++) hands.push(sortHand(take(3)));
   const stock = d.slice(k);
-  // lowest rank (3 first, then 4 …; 2s are wild and don't count) opens; ties go to the player nearest the dealer's left
+  const s: SState = { round, seed, n, dealer, hands, up, down, stock, pile: [], turn: (dealer + 1) % n, phase: 'swap', ready: Array(n).fill(false), opening: null, mustFollow: false, out: [], shithead: null, burned: 0, version: 0, lastNote: '' };
+  if (!swap) startPlay(s);
+  return s;
+}
+/** The swap is over: the lowest card (3 first, then 4 …; 2s are wild and don't count) opens; ties go to the player nearest the dealer's left. */
+function startPlay(s: SState): void {
   let low = 99;
-  for (const h of hands) for (const c of h) if (c.rank !== 2 && rv(c) < low) low = rv(c);
+  for (const h of s.hands) for (const c of h) if (c.rank !== 2 && rv(c) < low) low = rv(c);
   if (low === 99) low = 2;
-  let starter = (dealer + 1) % n;
-  for (let i = 1; i <= n; i++) { const p = (dealer + i) % n; if (hands[p].some((c) => rv(c) === low)) { starter = p; break; } }
-  return { round, seed, n, dealer, hands, up, down, stock, pile: [], turn: starter, phase: 'play', opening: low, mustFollow: false, out: [], shithead: null, burned: 0, version: 0, lastNote: '' };
+  let starter = (s.dealer + 1) % s.n;
+  for (let i = 1; i <= s.n; i++) { const p = (s.dealer + i) % s.n; if (s.hands[p].some((c) => rv(c) === low)) { starter = p; break; } }
+  s.phase = 'play'; s.opening = low; s.turn = starter; s.ready = Array(s.n).fill(true);
+}
+/** Computer players' swap: keep the wild cards (2, 5, 10) and low cards in hand, put the high cards face up. Marks them ready. */
+export function aiSwapAll(state: SState, seats: number[]): SState {
+  const s: SState = structuredClone(state);
+  for (const p of seats) {
+    if (s.ready[p]) continue;
+    const all = [...s.hands[p], ...s.up[p]];
+    const wild = (c: Card): boolean => c.rank === 2 || c.rank === 5 || c.rank === 10;
+    const keep = [...all.filter(wild), ...all.filter((c) => !wild(c)).sort((a, b) => rv(a) - rv(b))].slice(0, 3);
+    const ids = new Set(keep.map((c) => c.id));
+    s.hands[p] = sortHand(all.filter((c) => ids.has(c.id)));
+    s.up[p] = all.filter((c) => !ids.has(c.id)).sort((a, b) => rv(a) - rv(b));
+    s.ready[p] = true;
+  }
+  if (s.ready.every(Boolean)) startPlay(s);
+  s.version++;
+  return s;
 }
 export const nextGame = (s: SState): SState => newGame((s.seed * 1664525 + 1013904223) >>> 0, s.n, s.round + 1, (s.dealer + 1) % s.n);
 
 export function viewFor(s: SState, seat: number): SView {
   return { seat, n: s.n, round: s.round, hand: s.hands[seat].slice(), up: s.up.map((u) => u.slice()), downCounts: s.down.map((d) => d.length), handCounts: s.hands.map((h) => h.length),
-    stockCount: s.stock.length, pile: s.pile.slice(), turn: s.turn, phase: s.phase, opening: s.opening, mustFollow: s.mustFollow, out: s.out.slice(), shithead: s.shithead,
+    stockCount: s.stock.length, pile: s.pile.slice(), turn: s.turn, phase: s.phase, ready: s.ready.slice(), opening: s.opening, mustFollow: s.mustFollow, out: s.out.slice(), shithead: s.shithead,
     burned: s.burned, lastNote: s.lastNote, version: s.version };
 }
 
@@ -135,6 +158,19 @@ function settle(s: SState, p: number, rank: number): void {
 
 export function applyAction(state: SState, seat: number, a: SAction, expectedVersion?: number): SRes {
   if (state.phase === 'ended') return { ok: false, error: 'The game is over' };
+  if (state.phase === 'swap') {
+    if (a.t !== 'swap' && a.t !== 'ready') return { ok: false, error: 'Swap your cards first, then press Ready' };
+    if (state.ready[seat]) return { ok: false, error: 'You are already ready' };
+    const s: SState = structuredClone(state);
+    s.version++;
+    if (a.t === 'ready') { s.ready[seat] = true; if (s.ready.every(Boolean)) startPlay(s); return { ok: true, state: s }; }
+    const hi = s.hands[seat].findIndex((c) => c.id === a.handId), ui = s.up[seat].findIndex((c) => c.id === a.upId);
+    if (hi < 0 || ui < 0) return { ok: false, error: 'Pick one card from your hand and one face-up card' };
+    [s.hands[seat][hi], s.up[seat][ui]] = [s.up[seat][ui], s.hands[seat][hi]];
+    sortHand(s.hands[seat]);
+    return { ok: true, state: s };
+  }
+  if (a.t === 'swap' || a.t === 'ready') return { ok: false, error: 'The game has started' };
   if (state.turn !== seat) return { ok: false, error: 'Not your turn' };
   if (expectedVersion !== undefined && expectedVersion !== state.version) return { ok: false, error: 'Out of date' };
   const s: SState = structuredClone(state);

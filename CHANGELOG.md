@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.28
+- Shithead: before play starts you can swap cards between your hand and your face-up cards (tap a hand card, then the face-up card; press Ready). The computer players swap too. Rules text says face-down cards are played only after all other cards are gone.
+- Reduce motion: dealing delays are skipped in every game.
+
 ## 0.9.27
 - UNO: cards are named by suit (Spades, Hearts, Diamonds, Clubs) everywhere — table label, messages, suit picker and rules — instead of colours. "Colour Storm" is now "Suit Storm".
 

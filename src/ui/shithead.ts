@@ -2,7 +2,7 @@
 import { aiNames } from '../core/ainames';
 import { Card, randomSeed } from '../core/cards';
 import { chooseAction } from '../games/shithead/ai';
-import { SAction, SState, SView, applyAction, canPlay, newGame, nextGame, viewFor, zoneOf } from '../games/shithead/engine';
+import { SAction, SState, SView, aiSwapAll, applyAction, canPlay, newGame, nextGame, viewFor, zoneOf } from '../games/shithead/engine';
 import { preloadCrowd, sfx } from './audio';
 import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
@@ -104,13 +104,14 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
   const pickUp = (): void => { const v = view(); if (v.turn === 0 && v.phase === 'play' && !dealing) act(0, { t: 'pickup' }); };
   function commit(): void {
     const v = view();
+    if (v.phase === 'swap' && !dealing) { selected = []; act(0, { t: 'ready' }); return; }
     if (dealing || v.turn !== 0 || v.phase !== 'play' || !selected.length) return;
     act(0, { t: 'play', ids: selected.slice() });
   }
 
   function scheduleAi(): void {
     window.clearTimeout(timer);
-    if (!state || dealing || state.phase === 'ended' || state.turn === 0) return;
+    if (!state || dealing || state.phase !== 'play' || state.turn === 0) return;
     const slow = settings().lowPower ? 420 : settings().reduceMotion ? 380 : 900;
     timer = window.setTimeout(() => { if (state && state.phase === 'play' && state.turn !== 0 && !dealing) act(state.turn, chooseAction(viewFor(state, state.turn))); }, slow);
   }
@@ -207,13 +208,18 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
       // the opponents' hand cards share the same deal sounds: schedule the unlock after the last card lands
       const total = 450 + order.length * gapMs + 600;
       window.clearTimeout(dealTimer);
-      dealTimer = window.setTimeout(() => { dealing = false; render(); }, total);
+      dealTimer = window.setTimeout(() => {
+        dealing = false;
+        if (state && state.phase === 'swap') { state = aiSwapAll(state, [...Array(state.n).keys()].slice(1)); persist(); }
+        render();
+      }, total);
     }
 
     // banner & buttons
     const mine = v.turn === 0 && v.phase === 'play' && !dealing;
     if (v.phase === 'ended') { banner.className = 'banner'; banner.textContent = ''; }
     else if (dealing) { banner.className = 'banner'; banner.textContent = 'Dealing…'; }
+    else if (v.phase === 'swap') { banner.className = 'banner me'; banner.textContent = v.ready[0] ? 'Waiting for the others…' : 'Swap hand ↔ face-up cards if you like, then press Ready'; }
     else if (mine) {
       banner.className = 'banner me';
       const top = v.pile[v.pile.length - 1];
@@ -223,8 +229,9 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
         : !top ? 'Your play: any card'
         : top.rank === 7 ? 'On a seven: play 7 or lower' : legalIds.size ? 'Your turn: same or higher' : 'Nothing fits: pick up the pile';
     } else { banner.className = 'banner'; banner.textContent = `${names[v.turn]} is thinking…`; }
-    playBtn.textContent = selected.length > 1 ? `Play ${selected.length} cards` : 'Play';
-    playBtn.toggleAttribute('disabled', !(mine && selected.length > 0));
+    const swapping = v.phase === 'swap' && !dealing && !v.ready[0];
+    playBtn.textContent = v.phase === 'swap' ? 'Ready' : selected.length > 1 ? `Play ${selected.length} cards` : 'Play';
+    playBtn.toggleAttribute('disabled', v.phase === 'swap' ? !swapping : !(mine && selected.length > 0));
     pickBtn.toggleAttribute('disabled', !(mine && v.pile.length > 0 && v.opening === null));
     playBtn.style.display = v.phase === 'ended' ? 'none' : '';
     pickBtn.style.display = v.phase === 'ended' ? 'none' : '';
@@ -254,10 +261,22 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
 
   layerEl.addEventListener('pointerdown', (e) => {
     const v = state ? view() : null;
-    if (!v || dealing || v.phase !== 'play' || v.turn !== 0) return;
+    if (!v || dealing || v.phase === 'ended' || (v.phase === 'play' && v.turn !== 0)) return;
     const el = (e.target as HTMLElement).closest<HTMLElement>('.card');
     const id = el?.dataset.id;
     if (!id) return;
+    if (v.phase === 'swap') {
+      if (v.ready[0]) return;
+      const inHand = v.hand.some((c) => c.id === id), inUp = v.up[0].some((c) => c.id === id);
+      if (!inHand && !inUp) return;
+      const cur = selected.find((x) => (inHand ? v.hand : v.up[0]).some((c) => c.id === x));
+      selected = selected.filter((x) => x !== cur && x !== id);
+      if (cur !== id) selected.push(id);
+      const hid = selected.find((x) => v.hand.some((c) => c.id === x)), uid = selected.find((x) => v.up[0].some((c) => c.id === x));
+      sfx.select();
+      if (hid && uid) { selected = []; act(0, { t: 'swap', handId: hid, upId: uid }); sfx.slide(); } else render();
+      return;
+    }
     const zone = v.hand.length ? 'hand' : v.up[0].length ? 'up' : v.downCounts[0] ? 'down' : null;
     if (zone === 'down') {
       const m = /^dn-0-(\d)$/.exec(id);
