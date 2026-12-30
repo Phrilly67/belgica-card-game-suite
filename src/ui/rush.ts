@@ -1,4 +1,4 @@
-// UNO table: you against 1-3 computer players. Match the colour or the rank; call Uno! within 5 seconds of reaching one card.
+// UNO table: you against 1-3 computer players. Match the suit or the rank; call Uno! within 5 seconds of reaching one card.
 import { aiNames } from '../core/ainames';
 import { Card, RANK_LABEL, SUIT_SYMBOL, Suit } from '../core/cards';
 import { RAction, RState, RView, SUIT_NAMES, canPlay, isJoker, UNO_SECONDS, matchWinner, playable } from '../games/rush/engine';
@@ -113,7 +113,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
       lastMsg = v.last;
       const m = /· (.*)$/.exec(v.last)?.[1] ?? '';
       if (/forgot to call Uno/.test(v.last)) { sfx.boo(); ruleBox(root, v.last.replace(/^.*(?=\S+ forgot)/, ''), 'Penalty'); }
-      else if (/draws 2 and misses|skip|reverse|COLOUR STORM/.test(m)) ruleBox(root, m.replace(/^COLOUR STORM/, 'Colour Storm'), 'Special card');
+      else if (/draws 2 and misses|skip|reverse|SUIT STORM/.test(m)) ruleBox(root, m.replace(/^SUIT STORM/, 'Suit Storm'), 'Special card');
     }
     prevLast = v.last;
     const err = ctl?.error();
@@ -131,8 +131,8 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     go({ t: 'play', id: c.id });
   }
   function pickColour(c: Card): void {
-    const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' }, h('h2', {}, isJoker(c) ? 'Colour Storm!' : 'Pick a colour'),
-      h('p', { class: 'muted' }, isJoker(c) ? 'Name the colour; everyone else draws a card.' : 'Name the colour that comes next.'),
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' }, h('h2', {}, isJoker(c) ? 'Suit Storm!' : 'Pick a suit'),
+      h('p', { class: 'muted' }, isJoker(c) ? 'Name the suit; everyone else draws a card.' : 'Name the suit that comes next.'),
       h('div', { class: 'colourpick' }, ...(['S', 'H', 'D', 'C'] as Suit[]).map((s) =>
         h('button', { style: `background:${COLOUR_HEX[s]}`, 'aria-label': SUIT_NAMES[s], onclick: () => { ov.remove(); go({ t: 'play', id: c.id, colour: s }); } }, SUIT_SYMBOL[s]))),
       h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => ov.remove() }, 'Cancel'))));
@@ -189,7 +189,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
     }
     layer.prune(keep);
     dot.style.top = `${pilesY + ch + 6}px`;
-    dot.innerHTML = `<span class="colourdot" style="background:${COLOUR_HEX[v.colour]}"></span>${SUIT_NAMES[v.colour]}`;
+    dot.innerHTML = `<span class="colourdot" style="background:${COLOUR_HEX[v.colour]}"></span>${SUIT_SYMBOL[v.colour]} ${SUIT_NAMES[v.colour]}`;
 
     const mine = v.turn === me() && v.phase === 'play';
     if (v.phase === 'ended') { banner.className = 'banner'; banner.textContent = lastMsg; }
@@ -235,7 +235,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   if (!ctl) {
     const ov = h('div', { class: 'overlay' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, 'UNO'), h('h2', {}, 'How many players?'),
-      h('p', { class: 'muted' }, 'Match the colour or the rank. A = wild · 7 = draw 2 · J = skip · Q = reverse · Joker = Colour Storm. Down to one card? Press UNO! within 5 seconds or draw 2.'),
+      h('p', { class: 'muted' }, 'Match the suit or the rank. A = wild · 7 = draw 2 · J = skip · Q = reverse · Joker = Suit Storm. Down to one card? Press UNO! within 5 seconds or draw 2.'),
       h('div', { class: 'row' }, ...[2, 3, 4].map((n) => h('button', { class: 'btn primary', onclick: () => { ov.remove(); start(n); } }, `${n} players`))),
       h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => nav.go('games') }, 'Back'))));
     root.append(ov);

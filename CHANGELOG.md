@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.27
+- UNO: cards are named by suit (Spades, Hearts, Diamonds, Clubs) everywhere — table label, messages, suit picker and rules — instead of colours. "Colour Storm" is now "Suit Storm".
+
 ## 0.9.26
 - New game: Shithead (2–4 players, Philip's house rules): 3 down, 3 up, 3 in hand; 2, 5, 7 and 10 are special; four of a kind burns; pick-up, blind play from the face-down cards, last player left is the Shithead. Computer players, rules and stats included.
 - Shithead is dealt card by card, laid next to each other, with a rustle sound for every card.

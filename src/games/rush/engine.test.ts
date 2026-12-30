@@ -12,7 +12,7 @@ function playOut(s0: RState, level: 'easy' | 'normal' | 'hard'): RState {
   }
   return s;
 }
-describe('colour rush', () => {
+describe('UNO', () => {
   it('deals 7 each, conserves 54 cards', () => {
     const s = newRound(3, 4);
     expect(s.hands.map((h) => h.length)).toEqual([7, 7, 7, 7]);
