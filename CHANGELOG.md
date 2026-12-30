@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.23
+- Two brighter Belgian-flag card backs in every deck: "Belgica Bright" (vivid black/yellow/red) and "Belgica Sunny" (softer, lighter).
+- Opponents' face-down hands (Trumps, Hearts, Bridge, Rummy) are fanned out wider so you can count their cards at a glance.
+
 ## 0.9.22
 - All games: tapping a card in your hand now just slides it up in place, instead of briefly jumping on top of the neighbouring cards.
 
