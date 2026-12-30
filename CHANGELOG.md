@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.31
+- Shithead: burned cards now stay on the table as a face-down 'Burned' pile with a count, instead of flying off screen.
+
 ## 0.9.30
 - Shithead: when the pile is empty you may tap the deck to turn over its top card and play it (Swedish move).
 - Shithead: tapping a selected card again now deselects it; only the Play button plays.
