@@ -237,7 +237,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
         : v.mustFollow ? 'After the five: play a 5 or higher'
         : zone === 'down' ? 'Turn a face-down card'
         : !top ? (v.stockCount ? 'Play any card, or tap the deck to turn over its top card' : 'Your play: any card')
-        : top.rank === 7 ? 'On a seven: play 7 or lower' : legalIds.size ? 'Your turn: same or higher' : 'Nothing fits: pick up the pile';
+        : top.rank === 7 ? 'On a seven: play 7 or lower' : legalIds.size ? 'Your turn: same or higher' : (v.stockCount ? 'Nothing fits: pick up the pile, or tap the deck' : 'Nothing fits: pick up the pile');
     } else { banner.className = 'banner'; banner.textContent = `${names[v.turn]} is thinking…`; }
     const swapping = v.phase === 'swap' && !dealing && !v.ready[0];
     playBtn.textContent = v.phase === 'swap' ? 'Ready' : selected.length > 1 ? `Play ${selected.length} cards` : 'Play';
@@ -276,7 +276,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
     const id = el?.dataset.id;
     if (!id) return;
     if (id.startsWith('stock-') && v.phase === 'play') {
-      if (v.opening !== null || v.pile.length || v.mustFollow || !v.stockCount) return say(v.stockCount ? 'You can turn over the top card only when the pile is empty' : 'The deck is empty', true);
+      if (v.opening !== null || !v.stockCount) return say(v.stockCount ? 'Open with your lowest card first' : 'The deck is empty', true);
       selected = []; sfx.slide(); act(0, { t: 'flip' });
       return;
     }
