@@ -7,6 +7,7 @@ export interface Stats {
   hearts?: { rounds: number; matchesWon: number };
   trumps?: { rounds: number; roundsWon: number; matchesWon: number };
   bridge?: { boards: number; made: number };
+  shithead?: { games: number; shithead: number };
   rush?: { rounds: number; roundsWon: number; matchesWon: number };
 }
 const KEY = 'bc.stats.v1';

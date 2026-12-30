@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.26
+- New game: Shithead (2–4 players, Philip's house rules): 3 down, 3 up, 3 in hand; 2, 5, 7 and 10 are special; four of a kind burns; pick-up, blind play from the face-down cards, last player left is the Shithead. Computer players, rules and stats included.
+- Shithead is dealt card by card, laid next to each other, with a rustle sound for every card.
+
 ## 0.9.25
 - Gin Rummy: when a hand ends, both hands are laid face up on the table one card at a time (winner first, melds then leftover cards) before the score box appears.
 - Rummy: when someone goes out, the other players' leftover cards are turned face up and laid out one by one before the score box.

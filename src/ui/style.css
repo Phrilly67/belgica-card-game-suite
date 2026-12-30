@@ -405,3 +405,8 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 /* the exit button: gold, the one way out of a game */
 .exitbtn { background: linear-gradient(180deg, #f6e3a1 0%, #d9b45a 55%, #b78a2c 100%); color: #3a1208; border-color: #f1d98f; box-shadow: 0 0 0 1px rgba(90, 60, 10, .7), 0 2px 8px rgba(0, 0, 0, .45); font-weight: 800; }
 .exitbtn:active { filter: brightness(.92); }
+
+/* Shithead: your face-down cards glow when it is time to turn one */
+.card.pulse .back { box-shadow: 0 0 0 2.5px var(--gold), 0 0 14px rgba(255, 215, 120, .7); animation: pulsegold 1.2s ease-in-out infinite; }
+@keyframes pulsegold { 50% { box-shadow: 0 0 0 2.5px var(--gold), 0 0 24px rgba(255, 215, 120, 1); } }
+@media (prefers-reduced-motion: reduce) { .card.pulse .back { animation: none; } }
