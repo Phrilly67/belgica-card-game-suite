@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.24
+- Settings → Computer players: rename the three computer players (Tante Martine, Oom Gaston, Juf Annelies). Used in Trumps, Hearts, UNO, Rummy and Gin from the next new game; empty restores the original.
+
 ## 0.9.23
 - Two brighter Belgian-flag card backs in every deck: "Belgica Bright" (vivid black/yellow/red) and "Belgica Sunny" (softer, lighter).
 - Opponents' face-down hands (Trumps, Hearts, Bridge, Rummy) are fanned out wider so you can count their cards at a glance.

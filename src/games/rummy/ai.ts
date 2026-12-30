@@ -1,4 +1,5 @@
 // Rummy AI. Works ONLY from a RummyView, so it cannot peek at other hands or the stock order.
+import { aiName } from '../../core/ainames';
 import { Card, cardPoints } from '../../core/cards';
 import { RummyAction, RummyView, canLayOff, classify } from './engine';
 
@@ -182,3 +183,9 @@ export function chooseAction(view: RummyView, level: AiLevel): RummyAction {
 
 /** Utility for the UI: can the currently selected cards be melded as-is? */
 export const meldPreview = (cards: Card[]) => classify(cards);
+
+// the first two computer players take the family's custom names (Settings); the third keeps its own unless renamed
+PERSONALITIES.forEach((p, i) => {
+  const def = p.name;
+  Object.defineProperty(p, 'name', { get: () => aiName(i, def), enumerable: true });
+});
