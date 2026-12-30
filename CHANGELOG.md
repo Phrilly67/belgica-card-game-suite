@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.29
+- Hearts, Trumps, Bridge: won tricks are laid one card per trick, alternately upright and crosswise, so you can count them at a glance.
+- Trumps round summary uses the (renamed) computer players' names instead of fixed ones.
+
 ## 0.9.28
 - Shithead: before play starts you can swap cards between your hand and your face-up cards (tap a hand card, then the face-up card; press Ready). The computer players swap too. Rules text says face-down cards are played only after all other cards are gone.
 - Reduce motion: dealing delays are skipped in every game.
