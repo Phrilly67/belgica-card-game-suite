@@ -87,6 +87,16 @@
       "name": "Sparkling Gold",
       "file": "sparkling-gold.webp",
       "fx": "sparkle"
+    },
+    {
+      "id": "belgica-bright",
+      "name": "Belgica Bright",
+      "file": "belgica-bright.webp"
+    },
+    {
+      "id": "belgica-sunny",
+      "name": "Belgica Sunny",
+      "file": "belgica-sunny.webp"
     }
   ],
   "defaultBack": "ruby-snowflake",
