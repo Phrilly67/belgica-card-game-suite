@@ -379,6 +379,21 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
       const span = Math.min(Math.max(r?.width ?? 90, 90) - vw, count * vw * 0.3);
       const stepF = count > 1 ? span / (count - 1) : 0;
       fanXY.set(seat, { x: cx - cw / 2, y: fanTop + (ch * FAN) / 2 - ch / 2 });
+      const shown = v.phase === 'ended' ? v.revealed?.[seat] : undefined;
+      if (shown && shown.length) {
+        // the round is over: this player's leftover cards are laid face up on the table, one by one
+        const ss = 0.5, stepR = Math.min(cw * ss * 0.75, (W - 2 * m - cw * ss) / Math.max(1, shown.length - 1));
+        const rowW = cw * ss + stepR * (shown.length - 1);
+        const rowIdx = [...Array(v.players).keys()].filter((q) => q !== me).indexOf(seat);
+        const ry = handY - lift - m - (rowIdx + 1) * (ch * ss + m * 0.6);
+        let before = 0;
+        for (let q = 0; q < seat; q++) if (q !== me) before += v.revealed?.[q]?.length ?? 0;
+        shown.forEach((c, k) => {
+          put(`opp-${seat}-${k}`, (W - rowW) / 2 + k * stepR, ry, 500 + k, true, { s: ss, cardId: c.id, delay: (before + k) * 170 });
+        });
+        for (let k = shown.length; k < count; k++) put(`opp-${seat}-${k}`, cx, fanTop, 40 + k, false, { s: FAN, cardId: '' });
+        continue;
+      }
       for (let k = 0; k < count; k++) {
         const t = count > 1 ? k / (count - 1) - 0.5 : 0;
         const id = `opp-${seat}-${k}`;
@@ -405,7 +420,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
 
     // melds: compact groups under the piles
     const areaTop = Math.max(pilesY + ch, sideBottom) + m * 1.2;
-    const areaBottom = handY - lift - m;
+    const areaBottom = handY - lift - m - (v.phase === 'ended' && v.revealed ? (v.players - 1) * (ch * 0.5 + m * 0.6) : 0);
     let s = 0.62;
     let layout2: { id: number; x: number; y: number; w: number; cards: Card[] }[] = [];
     for (; s >= 0.38; s -= 0.04) {
@@ -530,7 +545,8 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     lastPhase = v.phase;
     if (v.phase === 'ended' && !endShown) {
       endShown = true;
-      setTimeout(() => showEnd(v, names, pers), settings().reduceMotion ? 100 : 900);
+      const laid = (v.revealed ?? []).reduce((a, h2, q) => a + (q === me ? 0 : h2.length), 0);
+      setTimeout(() => showEnd(v, names, pers), settings().reduceMotion ? 100 : 900 + laid * 170 + 700);
     }
   }
 

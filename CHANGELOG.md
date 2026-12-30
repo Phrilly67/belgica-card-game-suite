@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.25
+- Gin Rummy: when a hand ends, both hands are laid face up on the table one card at a time (winner first, melds then leftover cards) before the score box appears.
+- Rummy: when someone goes out, the other players' leftover cards are turned face up and laid out one by one before the score box.
+
 ## 0.9.24
 - Settings → Computer players: rename the three computer players (Tante Martine, Oom Gaston, Juf Annelies). Used in Trumps, Hearts, UNO, Rummy and Gin from the next new game; empty restores the original.
 

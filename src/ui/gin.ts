@@ -59,6 +59,8 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
   let handOrder: string[] = [];
   let lastRound = -1;
   let endShown = false;
+  let showdown = false;
+  let sdTimers: number[] = [];
   const pile = { stock: { x: 0, y: 0 }, discard: { x: 0, y: 0 } };
 
   const view = (): GinView => viewFor(state, ME);
@@ -116,10 +118,11 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
     const v = view();
     if (!L.W) layout();
     const fresh = v.round !== lastRound;
-    if (fresh) { lastRound = v.round; endShown = false; handOrder = []; selected.id = ''; layer.clear(); }
+    if (fresh) { lastRound = v.round; endShown = false; showdown = false; sdTimers.forEach(clearTimeout); sdTimers = []; handOrder = []; selected.id = ''; layer.clear(); }
     info.textContent = `Hand ${v.round} · first to ${v.target} · you ${v.scores[ME]} – ${v.scores[OPP]} ${persona.name}`;
     oppEl.replaceChildren(h('div', { class: `opp${v.turn === OPP && v.phase !== 'ended' ? ' turn' : ''}`, 'data-seat': '1' }, h('b', {}, persona.name), h('span', {}, `${v.oppCount} cards`), h('div', { class: 'say' })));
 
+    if (v.phase === 'ended' && v.result && v.result.kind !== 'draw') { if (!showdown) startShowdown(v); return; }
     const { cw, ch, m, W, H } = L;
     const myTurn = v.turn === ME && v.phase !== 'ended';
     // my hand: best melds first (each group tight, a small gap between groups), then deadwood
@@ -188,6 +191,44 @@ export function mountGin(nav: Nav, params: GinParams = {}): Screen {
 
     if (v.phase === 'ended' && !endShown) { endShown = true; window.setTimeout(showEnd, settings().reduceMotion ? 100 : 700); }
     scheduleAi();
+  }
+
+  /** The hand is over: both hands are laid on the table, card by card, melds first, the knocker's hand first. */
+  function startShowdown(v: GinView): void {
+    showdown = true;
+    const r = v.result!;
+    const { cw, ch, m, W, H } = L;
+    window.clearTimeout(aiTimer);
+    const rowFor = (seat: number): { c: Card; x: number; y: number }[] => {
+      const groups: Card[][] = [...r.melds[seat], ...(r.deadwood[seat].length ? [r.deadwood[seat]] : [])];
+      const n = groups.flat().length, gap = cw * 0.3, nGaps = Math.max(0, groups.length - 1);
+      const step = n > 1 ? Math.min(cw * 0.62, (W - 2 * m - cw - nGaps * gap) / (n - 1)) : 0;
+      let x = Math.round((W - (cw + step * (n - 1) + nGaps * gap)) / 2);
+      const y = seat === ME ? Math.round(H - ch * 1.35 - m) : Math.round(ch * 0.45 + m);
+      const out: { c: Card; x: number; y: number }[] = [];
+      for (const g of groups) { for (const c of g) { out.push({ c, x, y }); x += step; } x += gap; }
+      return out;
+    };
+    const mine = new Set([...r.melds[ME].flat(), ...r.deadwood[ME]].map((c) => c.id));
+    layer.prune(mine);
+    const order = [r.knocker ?? ME, 1 - (r.knocker ?? ME)];
+    const fast = settings().reduceMotion || settings().lowPower;
+    const each = fast ? 60 : 260;
+    let t = 350, z = 300;
+    for (const seat of order) {
+      const msg = seat === ME ? 'You show your hand…' : `${persona.name} shows their hand…`;
+      sdTimers.push(window.setTimeout(() => { banner.className = 'banner'; banner.textContent = msg; }, t));
+      for (const { c, x, y } of rowFor(seat)) {
+        const zz = z++;
+        sdTimers.push(window.setTimeout(() => {
+          layer.place(c.id, { x, y, z: zz, up: true, scale: 1, rot: 0, from: seat === ME ? undefined : { x: Math.round(W / 2 - cw / 2), y: 4, up: false } }, c.id);
+          sfx.place();
+        }, t));
+        t += each;
+      }
+      t += fast ? 100 : 450;
+    }
+    sdTimers.push(window.setTimeout(() => { if (!endShown) { endShown = true; showEnd(); } }, t + (fast ? 300 : 1100)));
   }
 
   const mini = (c: Card): HTMLElement => h('span', { class: `mini${isRed(c.suit) ? ' red' : ''}` }, `${RANK_LABEL[c.rank]}${SUIT_SYMBOL[c.suit]}`);
