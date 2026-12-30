@@ -143,7 +143,7 @@ export function mountGames(nav: Nav): Screen {
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
         live('Shithead', hasSavedShithead() ? 'Your game is waiting.' : 'Three cards down, three up, three in hand. Get rid of them all — the last one left is the Shithead. 2–4 players.', hasSavedShithead() ? 'Continue' : 'Play', () => nav.go('shithead', { resume: hasSavedShithead() }), 'shithead'),
-        live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
+        live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own suit-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
