@@ -3,6 +3,14 @@
 import { musicBus } from './audio';
 
 const FADE = 2.5; // seconds
+/** Tracks that play in every scene, mixed in with the scene's own music. */
+const MIX = ['cool-jazz', 'sneaky-bass', 'dark-ambient', 'lounge-chill', 'chill-hop'].map((n) => new URL(`music/mix/${n}.m4a`, document.baseURI).href);
+const shuffled = (n: number, avoid = -1): number[] => {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (n > 1 && a[0] === avoid) [a[0], a[1]] = [a[1], a[0]];
+  return a;
+};
 
 class MusicPlayer {
   private tracks: string[] = [];
@@ -21,11 +29,12 @@ class MusicPlayer {
 
   /** Use this playlist (no-op if unchanged). */
   setPlaylist(tracks: string[]): void {
+    tracks = [...tracks, ...MIX];
     const key = tracks.join('|');
     if (key === this.key) return;
     this.key = key;
     this.tracks = tracks;
-    this.order = tracks.map((_, i) => i).sort(() => Math.random() - 0.5);
+    this.order = shuffled(tracks.length);
     this.pos = 0;
     if (this.wanted) this.next();
   }
@@ -41,7 +50,8 @@ class MusicPlayer {
     const bus = musicBus();
     if (!bus || !this.tracks.length) return;
     const ctx = bus.context as AudioContext;
-    const src = this.tracks[this.order[this.pos++ % this.order.length]];
+    if (this.pos >= this.order.length) { this.order = shuffled(this.tracks.length, this.order[this.order.length - 1]); this.pos = 0; } // reshuffle: endless random play
+    const src = this.tracks[this.order[this.pos++]];
     const el = new Audio(src);
     el.preload = 'auto';
     el.crossOrigin = 'anonymous';

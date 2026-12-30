@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.35
+- Music: the Christmas tracks are removed; only the five new tracks play (shuffled, endless).
+
+## 0.9.34
+- Music: five new tracks (cool jazz, sneaky bass, dark ambient, lounge chill, chill hop) join the scene music; all tracks play in random order, endlessly (reshuffled after every full round, never the same track twice in a row).
+
 ## 0.9.33
 - Shithead Swedish move: you can now turn over the top deck card on any turn, also onto a pile. If it is too low you pick up the whole pile including that card.
 
