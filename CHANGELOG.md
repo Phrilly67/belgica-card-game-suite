@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.22
+- All games: tapping a card in your hand now just slides it up in place, instead of briefly jumping on top of the neighbouring cards.
+
 ## 0.9.21
 - Rummy: add cards to melds already on the table more easily — select one or several cards and tap a meld (it glows when they fit); tapping a meld that doesn't fit now explains why.
 
