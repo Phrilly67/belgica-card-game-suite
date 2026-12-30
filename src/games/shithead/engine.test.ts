@@ -114,4 +114,14 @@ describe('Shithead rules', () => {
     expect(done.ok && done.state.phase === 'play' && done.state.opening !== null).toBe(true);
     if (done.ok) expect(applyAction(done.state, done.state.turn, { t: 'swap', handId: 'x', upId: 'y' }).ok).toBe(false);
   });
+  it('flip: with an empty pile the top stock card is played; refused when the pile has cards', () => {
+    const s = newGame(9, 3, 1, 0, false);
+    s.opening = null; s.pile = [];
+    const top = s.stock[0], n = s.stock.length;
+    const r = applyAction(s, s.turn, { t: 'flip' });
+    expect(r.ok).toBe(true);
+    if (r.ok) { expect(r.state.pile.some((c) => c.id === top.id) || r.state.burned > 0).toBe(true); expect(r.state.stock.length).toBeLessThan(n); }
+    const t = structuredClone(s); t.pile = [s.stock[1]];
+    expect(applyAction(t, t.turn, { t: 'flip' }).ok).toBe(false);
+  });
 });

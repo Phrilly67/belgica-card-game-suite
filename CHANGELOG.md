@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.30
+- Shithead: when the pile is empty you may tap the deck to turn over its top card and play it (Swedish move).
+- Shithead: tapping a selected card again now deselects it; only the Play button plays.
+
 ## 0.9.29
 - Hearts, Trumps, Bridge: won tricks are laid one card per trick, alternately upright and crosswise, so you can count them at a glance.
 - Trumps round summary uses the (renamed) computer players' names instead of fixed ones.

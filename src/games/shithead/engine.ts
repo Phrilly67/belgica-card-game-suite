@@ -26,7 +26,7 @@ export interface SView {
   seat: number; n: number; round: number; hand: Card[]; up: Card[][]; downCounts: number[]; handCounts: number[]; stockCount: number; pile: Card[];
   turn: number; phase: SState['phase']; ready: boolean[]; opening: number | null; mustFollow: boolean; out: number[]; shithead: number | null; burned: number; lastNote: string; version: number;
 }
-export type SAction = { t: 'play'; ids: string[] } | { t: 'pickup' } | { t: 'blind'; index: number } | { t: 'swap'; handId: string; upId: string } | { t: 'ready' };
+export type SAction = { t: 'play'; ids: string[] } | { t: 'pickup' } | { t: 'blind'; index: number } | { t: 'swap'; handId: string; upId: string } | { t: 'ready' } | { t: 'flip' };
 export type SRes = { ok: true; state: SState } | { ok: false; error: string };
 
 const sortHand = (h: Card[]): Card[] => h.sort((a, b) => rv(a) - rv(b) || a.suit.localeCompare(b.suit));
@@ -181,6 +181,15 @@ export function applyAction(state: SState, seat: number, a: SAction, expectedVer
     if (s.opening !== null) return { ok: false, error: 'Open with the lowest card' };
     if (!s.pile.length) return { ok: false, error: 'There is nothing to pick up' };
     pickUp(s, seat, 'Picks up the pile');
+    return { ok: true, state: s };
+  }
+  if (a.t === 'flip') {
+    // Swedish move: on a free turn (empty pile) you may turn over the top card of the stock and play it
+    if (s.opening !== null || s.pile.length || s.mustFollow) return { ok: false, error: 'You can only turn the top card when the pile is empty' };
+    if (!s.stock.length) return { ok: false, error: 'The deck is empty' };
+    const c = s.stock.shift()!;
+    s.pile.push(c);
+    settle(s, seat, c.rank);
     return { ok: true, state: s };
   }
   if (a.t === 'blind') {

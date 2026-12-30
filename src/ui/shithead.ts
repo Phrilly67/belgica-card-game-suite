@@ -226,7 +226,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
       banner.textContent = v.opening !== null ? `You open: play your lowest card (${v.opening === 14 ? 'A' : v.opening})`
         : v.mustFollow ? 'After the five: play a 5 or higher'
         : zone === 'down' ? 'Turn a face-down card'
-        : !top ? 'Your play: any card'
+        : !top ? (v.stockCount ? 'Play any card, or tap the deck to turn over its top card' : 'Your play: any card')
         : top.rank === 7 ? 'On a seven: play 7 or lower' : legalIds.size ? 'Your turn: same or higher' : 'Nothing fits: pick up the pile';
     } else { banner.className = 'banner'; banner.textContent = `${names[v.turn]} is thinking…`; }
     const swapping = v.phase === 'swap' && !dealing && !v.ready[0];
@@ -265,6 +265,11 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
     const el = (e.target as HTMLElement).closest<HTMLElement>('.card');
     const id = el?.dataset.id;
     if (!id) return;
+    if (id.startsWith('stock-') && v.phase === 'play') {
+      if (v.opening !== null || v.pile.length || v.mustFollow || !v.stockCount) return say(v.stockCount ? 'You can turn over the top card only when the pile is empty' : 'The deck is empty', true);
+      selected = []; sfx.slide(); act(0, { t: 'flip' });
+      return;
+    }
     if (v.phase === 'swap') {
       if (v.ready[0]) return;
       const inHand = v.hand.some((c) => c.id === id), inUp = v.up[0].some((c) => c.id === id);
@@ -286,7 +291,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
     const src = zone === 'hand' ? v.hand : v.up[0];
     const c = src.find((x) => x.id === id);
     if (!c) return;
-    if (selected.includes(id)) return commit();
+    if (selected.includes(id)) { selected = selected.filter((x) => x !== id); sfx.select(); render(); return; }
     if (v.opening === null && !canPlay(c, v)) return say(v.mustFollow ? 'After a five you need a 5 or higher' : 'That card does not fit: pick another, or pick up the pile', true);
     if (v.opening !== null && !canPlay(c, v)) return say('Open with your lowest card', true);
     const first = src.find((x) => x.id === selected[0]);
