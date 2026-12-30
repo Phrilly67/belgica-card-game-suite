@@ -469,10 +469,5 @@
  "snow": false,
  "drift": true,
  "tint": "#1a1028",
- "music": [
-  "../../music/christmas/christmas-1.m4a",
-  "../../music/christmas/christmas-2.m4a",
-  "../../music/christmas/christmas-3.m4a",
-  "../../music/christmas/christmas-5.m4a"
- ]
+ "music": []
 }
