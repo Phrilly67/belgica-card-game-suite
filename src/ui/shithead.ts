@@ -63,6 +63,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
   const seatCx = (seat: number): number => seat === 0 ? L.W / 2 : ((seat - 0.5) / nOpp()) * L.W;
   const stockPos = (): { x: number; y: number } => ({ x: Math.round(L.W / 2 - L.cw * 1.25), y: Math.round(L.H * 0.36) });
   const pilePos = (): { x: number; y: number } => ({ x: Math.round(L.W / 2 + L.cw * 0.15), y: Math.round(L.H * 0.36) });
+  const burnPos = (): { x: number; y: number } => ({ x: Math.round(L.W / 2 + L.cw * 1.55), y: Math.round(L.H * 0.36) });
   const oppY = (): number => 6;
   const myTableY = (): number => Math.round(L.H - L.ch * 1.15 - L.ch * 0.8 - L.m * 1.5 - L.ch * 0.28);
   const anchor = (seat: number): { x: number; y: number } => seat === 0 ? { x: L.W / 2 - L.cw / 2, y: L.H } : { x: seatCx(seat) - L.cw / 2, y: oppY() };
@@ -92,7 +93,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
     if (gone.length) {
       const picked = after.hands[seat].some((c) => gone.some((g) => g.id === c.id));
       if (picked && seat !== 0) sweep(gone, mover, OS);
-      else if (!picked) sweep(gone, { x: L.W / 2 - L.cw / 2, y: -L.ch * 1.2 }, 1); // burned
+      else if (!picked) sweep(gone, burnPos(), 1); // burned: they stay on the table in the burned pile
       if (!picked) { sfx.select(); }
     } else if (a.t === 'blind' && after.hands[seat].length > before.hands[seat].length) {
       // the blind card did not fit: it went into the hand with the pile
@@ -153,6 +154,15 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
 
     // stock
     for (let i = 0; i < Math.min(4, Math.ceil(v.stockCount / 5)); i++) put(`stock-${i}`, sp.x - i * 1.4, sp.y - i * 1.4, 1 + i, false, { cardId: '' });
+    // burned pile: stays on the table, face down, with a count
+    layer.root.querySelectorAll('.burncount').forEach((e) => e.remove());
+    if (v.burned > 0) {
+      const bp = burnPos();
+      for (let i = 0; i < Math.min(4, Math.ceil(v.burned / 4)); i++) put(`burn-${i}`, bp.x + i * 1.4, bp.y - i * 1.4, 1 + i, false, { cardId: '' });
+      const b = h('div', { class: 'pilecount burncount' }, `Burned ${v.burned}`);
+      b.style.left = `${bp.x + cw / 2}px`; b.style.top = `${bp.y + ch + 3}px`;
+      layer.root.append(b);
+    }
     // discard pile: the last five, slightly scattered so you can see what lies under the top card
     v.pile.slice(-5).forEach((c, i, a) => {
       const k = i - (a.length - 1);
