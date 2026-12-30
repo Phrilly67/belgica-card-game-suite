@@ -1,4 +1,5 @@
 // UNO table: you against 1-3 computer players. Match the colour or the rank; call Uno! within 5 seconds of reaching one card.
+import { aiNames } from '../core/ainames';
 import { Card, RANK_LABEL, SUIT_SYMBOL, Suit } from '../core/cards';
 import { RAction, RState, RView, SUIT_NAMES, canPlay, isJoker, UNO_SECONDS, matchWinner, playable } from '../games/rush/engine';
 import { GameClient, GameHost } from '../net/gtable';
@@ -27,10 +28,11 @@ export interface RushParams {
 export const hasSavedRush = (): boolean => { try { const o = JSON.parse(localStorage.getItem(SAVE) ?? 'null'); return !!o && matchWinner(o.state) === null; } catch { return false; } };
 const matchOver = (v: RView): number | null => { const m = Math.max(...v.scores); return m >= v.target ? v.scores.indexOf(m) : null; };
 export const COLOUR_HEX: Record<Suit, string> = { S: '#2b2f3a', H: '#c62828', D: '#d06a00', C: '#15803d' };
-const AI_NAMES = ['Tante Martine', 'Oom Gaston', 'Juf Annelies'];
+const AI_NAMES = aiNames();
 interface Ctl { me: number; isHost: boolean; view(): RView | null; names(): string[]; error(): string; act(a: RAction): string | null; next(): void; onChange(fn: () => void): () => void; destroy(): void }
 
 export function mountRush(nav: Nav, params: RushParams = {}): Screen {
+  aiNames().forEach((n, i) => { AI_NAMES[i] = n; });
   const root = h('section', { class: 'screen' });
   const env = new Environment(root, true);
   const jester = new Jester(root);

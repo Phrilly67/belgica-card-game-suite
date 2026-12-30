@@ -1,4 +1,5 @@
 // Trumps table: you and North (your partner) against West and East. The caller names the trump suit, then everybody follows suit or may trump in.
+import { aiNames } from '../core/ainames';
 import { Card, SUITS, SUIT_SYMBOL, Suit, isRed, randomSeed } from '../core/cards';
 import { TState, TView, applyCall, applyPlay, chooseTrump, choosePlay, legalPlays, newRound, nextRound, teamOf, trickWinner, viewFor } from '../games/trumps/engine';
 import { preloadCrowd, sfx } from './audio';
@@ -18,10 +19,11 @@ import { mutateStats } from './stats';
 const SAVE = 'bc.trumps.v1';
 export interface TrumpsParams { resume?: boolean; target?: number }
 export const hasSavedTrumps = (): boolean => { try { const o = JSON.parse(localStorage.getItem(SAVE) ?? 'null'); return !!o && o.state.matchWinner === null; } catch { return false; } };
-const NAMES = ['You', 'Tante Martine', 'Oom Gaston', 'Juf Annelies'];
+const NAMES = ['You', ...aiNames()];
 const SUIT_NAME: Record<Suit, string> = { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs' };
 
 export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
+  aiNames().forEach((n, i) => { NAMES[i + 1] = n; });
   const root = h('section', { class: 'screen' });
   const env = new Environment(root, true);
   const jester = new Jester(root);

@@ -1,4 +1,5 @@
 // Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
+import { AI_NAME_MAX, DEFAULT_AI_NAMES, aiName, setAiName } from '../core/ainames';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { backUrl, faceUrl, getDeck, listPickableDecks, preloadDeck } from '../decks/registry';
 import { Screen, h } from './dom';
@@ -248,6 +249,10 @@ export function mountSettings(nav: Nav): Screen {
     sw('Low-power mode', 'No ambient animation, lighter shadows (older phones)', 'lowPower'),
     sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
     sw('Large corner index', 'Bigger rank & suit on illustrated decks, for small screens', 'bigIndex'),
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Computer players'),
+    h('p', { class: 'note', style: 'margin:0 0 8px' }, 'Rename the players you play against. Leave a name empty to go back to the original. New games use the new names.'),
+    ...DEFAULT_AI_NAMES.map((def, i) => h('div', { class: 'field' }, h('div', {}, `Computer player ${i + 1}`, h('small', {}, `Originally ${def}`)),
+      h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: String(AI_NAME_MAX), placeholder: def, value: aiName(i) === def ? '' : aiName(i), onchange: (e: Event) => setAiName(i, (e.target as HTMLInputElement).value) }))),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Family & friends'),
     h('div', { class: 'field' }, h('div', {}, 'Your name', h('small', {}, 'Shown in Friends online and at tables')),
       h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: '20', placeholder: 'Guest', value: settings().playerName, onchange: (e: Event) => update({ playerName: (e.target as HTMLInputElement).value.trim() }) })),
