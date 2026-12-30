@@ -186,8 +186,8 @@ export function mountTrumps(nav: Nav, params: TrumpsParams = {}): Screen {
       h('h2', {}, matchOver ? (v.matchWinner === 0 ? 'You win the match!' : 'They win the match') : r.pts[0] > r.pts[1] ? 'Your side takes the round' : 'Their side takes the round'),
       h('p', { class: 'muted' }, `${callerNames} called trumps and ${r.made ? 'made it' : 'fell short'} (${r.tricks[r.callerTeam]} tricks, 7 needed).`),
       h('table', {}, h('tr', {}, h('td', {}, 'Side'), h('td', {}, 'Tricks'), h('td', {}, 'Round'), h('td', {}, 'Total')),
-        h('tr', {}, h('td', {}, 'You + Oom Gaston'), h('td', {}, String(r.tricks[0])), h('td', {}, `+${r.pts[0]}`), h('td', {}, String(v.scores[0]))),
-        h('tr', {}, h('td', {}, 'Martine + Annelies'), h('td', {}, String(r.tricks[1])), h('td', {}, `+${r.pts[1]}`), h('td', {}, String(v.scores[1])))),
+        h('tr', {}, h('td', {}, `You + ${NAMES[2]}`), h('td', {}, String(r.tricks[0])), h('td', {}, `+${r.pts[0]}`), h('td', {}, String(v.scores[0]))),
+        h('tr', {}, h('td', {}, `${NAMES[1]} + ${NAMES[3]}`), h('td', {}, String(r.tricks[1])), h('td', {}, `+${r.pts[1]}`), h('td', {}, String(v.scores[1])))),
       h('p', { class: 'ask' }, 'Play another round?'),
       h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => nav.go('games') }, 'Close game'),
         h('button', { class: 'btn primary', onclick: () => { ov.remove(); state = matchOver ? newRound(randomSeed(), 1, [0, 0], state.target) : nextRound(state); persist(); render(); } }, matchOver ? 'Yes, new match' : 'Yes, next round'))));
