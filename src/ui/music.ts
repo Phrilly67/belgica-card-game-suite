@@ -18,7 +18,7 @@ export async function refreshPlaylist(): Promise<void> {
     const rows = (await r.json()) as { url: string }[];
     if (!Array.isArray(rows)) return;
     const list = rows.map((x) => new URL(x.url, document.baseURI).href);
-    if (!list.length) return;
+    if (!list.length) { MIX = BUILTIN; localStorage.removeItem(PKEY); return; } // admin emptied the list: built-in tracks
     localStorage.setItem(PKEY, JSON.stringify(list));
     MIX = list; // used from the next scene change on
   } catch { /* offline: keep what we have */ }
@@ -86,7 +86,7 @@ class MusicPlayer {
     this.tracks = tracks;
     this.order = shuffled(tracks.length);
     this.pos = 0;
-    if (this.wanted && !this.muted) this.next();
+    if (this.wanted && !this.muted && !this.cur) this.next(); // already playing: the new random order starts with the next track, no jump
   }
 
   /** Called from a user gesture (first tap) — iOS refuses audio otherwise. */
