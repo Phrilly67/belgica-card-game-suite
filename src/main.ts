@@ -3,6 +3,10 @@ import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
+import { mountCribbage, mountCribbageSetup, CribbageParams } from './ui/cribbage';
+import { mountSpades, mountSpadesSetup, SpadesParams } from './ui/spades';
+import { mountCanasta, mountCanastaSetup, CanastaParams } from './ui/canasta';
+import { mountPresident, mountPresidentSetup, PresidentParams } from './ui/president';
 import { startTelemetry, trackRoute } from './core/telemetry';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
@@ -51,7 +55,7 @@ document.addEventListener('touchend', (e) => {
 }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 startTelemetry();
-window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
+window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); else music.kick(); }, { passive: true });
 
 const nav: Nav = {
   go(next: Route, params: Record<string, unknown> = {}): void {
@@ -73,6 +77,14 @@ const nav: Nav = {
       case 'rush': s = mountRush(nav, params as RushParams); break;
       case 'shithead': s = mountShithead(nav, params as ShitheadParams); break;
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;
+      case 'cribbage-setup': s = mountCribbageSetup(nav); break;
+      case 'cribbage': s = mountCribbage(nav, params as CribbageParams); break;
+      case 'spades-setup': s = mountSpadesSetup(nav); break;
+      case 'spades': s = mountSpades(nav, params as SpadesParams); break;
+      case 'canasta-setup': s = mountCanastaSetup(nav); break;
+      case 'canasta': s = mountCanasta(nav, params as CanastaParams); break;
+      case 'president-setup': s = mountPresidentSetup(nav); break;
+      case 'president': s = mountPresident(nav, params as PresidentParams); break;
       case 'decks': s = mountDecks(nav); break;
       case 'settings': s = mountSettings(nav); break;
       case 'join': s = mountJoin(nav, String(params.code ?? ''), String(params.error ?? '')); break;

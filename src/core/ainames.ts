@@ -24,3 +24,7 @@ export function setAiName(slot: number, name: string): void {
   try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* private mode: name just won't persist */ }
 }
 export const AI_NAME_MAX = MAX;
+
+/** Names for bigger solo tables (President up to 7 seats): the three family names first, then extra neighbours. */
+export const EXTRA_AI_NAMES = ['Buurvrouw Rita', 'Meester Jef', 'Nonkel Bert'] as const;
+export const aiNamesFor = (count: number): string[] => [...aiNames(), ...EXTRA_AI_NAMES].slice(0, Math.max(3, count));

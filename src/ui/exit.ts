@@ -1,5 +1,6 @@
 // The "✕" in every game's top bar: ask once, then leave the game and go back to the game list.
 import { h } from './dom';
+import { music } from './music';
 import { Nav } from './nav';
 import { RULES } from './rules';
 
@@ -49,3 +50,12 @@ export function rulesButton(key: string): HTMLElement {
 
 /** The game's name, shown at the top of every game screen so you always know where you are. */
 export function gameTitle(name: string): HTMLElement { return h('div', { class: 'gametitle' }, name); }
+
+/** The ♪ in every game's top bar: music on/off, and a tap also revives music the phone has paused. */
+export function musicButton(): HTMLElement {
+  const b = h('button', { class: 'btn icon musicbtn', 'aria-label': 'Music', title: 'Music on/off' }, '♪');
+  const paint = (): void => { b.classList.toggle('off', !music.on); b.setAttribute('aria-pressed', String(music.on)); };
+  b.onclick = (): void => { music.toggle(); paint(); };
+  music.onChange(paint); paint();
+  return b;
+}

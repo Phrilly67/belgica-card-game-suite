@@ -11,7 +11,7 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { ruleBox } from './rulebox';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { exitButton, gameTitle, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { PILE_SCALE, renderPiles } from './piles';
 import { settings } from './settings';
@@ -41,7 +41,7 @@ export function mountBridge(nav: Nav, params: BridgeParams = {}): Screen {
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play card');
   const toolbar = h('div', { class: 'toolbar' }, playBtn);
   const bidPanel = h('div', { class: 'bidpanel' });
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Contract Bridge'), h('div', { class: 'stats' }, info)), rulesButton('bridge'), exitButton(nav, SAVE)),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Contract Bridge'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('bridge'), exitButton(nav, SAVE)),
     oppEl, banner, board, bidPanel, toolbar);
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };

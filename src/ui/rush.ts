@@ -12,7 +12,7 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { ruleBox } from './rulebox';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { exitButton, gameTitle, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { onSettings, ownLook, setLookOverride, settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -77,7 +77,7 @@ export function mountRush(nav: Nav, params: RushParams = {}): Screen {
   const passBtn = h('button', { class: 'btn', onclick: () => go({ t: 'pass' }) }, 'Pass');
   const belBtn = h('button', { class: 'btn primary unobtn', onclick: () => { const v = view(); if (v && v.owes === me()) { sfx.select(); go({ t: 'uno' }); } } }, 'UNO!');
   const playBtn = h('button', { class: 'btn primary', onclick: () => tapPlay() }, 'Play');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('UNO'), h('div', { class: 'stats' }, info)), rulesButton('rush'), exitButton(nav, params.online ? 'bc.rush.online' : SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('UNO'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('rush'), exitButton(nav, params.online ? 'bc.rush.online' : SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     oppEl, banner, board, h('div', { class: 'toolbar' }, drawBtn, passBtn, belBtn, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
