@@ -119,10 +119,12 @@ const MP_GAMES = [
   { id: 'rummy-100', name: 'Rummy', detail: 'first to 100', target: 100 },
   { id: 'rummy-500', name: 'Rummy 500', detail: 'first to 500', target: 500 },
   { id: 'hearts', name: 'Hearts', detail: '4 players · first to 100', target: 100, seats: 4 },
-  { id: 'rush', name: 'UNO', detail: '2–4 players · first to 100', target: 100 }
+  { id: 'rush', name: 'UNO', detail: '2–4 players · first to 100', target: 100 },
+  { id: 'canasta', name: 'Canasta', detail: '2 or 4 players · first to 5,000', target: 5000 },
+  { id: 'president', name: 'President', detail: '3–7 players · 5 rounds', target: 5 }
 ];
 /** games that leave this lobby for their own table screen */
-const HANDOFF_ROUTE: Record<string, 'hearts' | 'rush'> = { hearts: 'hearts', rush: 'rush' };
+const HANDOFF_ROUTE: Record<string, 'hearts' | 'rush' | 'canasta' | 'president'> = { hearts: 'hearts', rush: 'rush', canasta: 'canasta', president: 'president' };
 
 export function hasSavedRummy(): boolean {
   try {

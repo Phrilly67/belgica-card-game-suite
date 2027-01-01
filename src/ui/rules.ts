@@ -1,6 +1,14 @@
 // Basic rules for every game, shown from the (i) button on each game card.
 export interface RuleSet { title: string; goal: string; points: string[] }
 export const RULES: Record<string, RuleSet> = {
+  president: {
+    title: 'President', goal: 'Be the first to get rid of all your cards. The order in which players finish decides their title, and the title decides who gives cards to whom next round.',
+    points: ['3 to 7 players, one deck dealt to everybody. Card order, low to high: 3 4 5 6 7 8 9 10 J Q K A 2.', 'The holder of the 3 of clubs leads round 1. Later rounds the player who finished last leads.', 'The leader plays one card, or a pair, three or four of a kind. The next players must play the SAME NUMBER of cards of a HIGHER rank, or pass.', 'Passed? You stay out until the table is cleared. When everybody else has passed, the last player to play starts again.', 'Play your last card and you are out. Finishing places give points: first place scores the most. The match runs for 3, 5 or 10 rounds.', 'Before each new round the bottom players hand their best cards to the top players, who give back any cards they like. Titles: President, Vice President, Citizen, Vice Jester, Jester.']
+  },
+  canasta: {
+    title: 'Canasta', goal: 'Score the most points with your partner by making melds and canastas (seven or more cards of one rank). First side to 5,000 wins.',
+    points: ['108 cards: two decks plus four jokers. Jokers and 2s are wild. Partners sit opposite each other (two players: the separate 2-player variant).', 'Your turn: draw a card (or take the discard pile), meld if you can, then discard one card.', 'A meld is three or more cards of one rank with more natural cards than wild cards (at most three wild cards). Add cards to melds you already have.', 'Red 3s are laid down automatically for 100 bonus points each. Black 3s block the discard pile.', 'Your first meld must reach a minimum (50 at the start, more when you are ahead). A wild card on the pile blocks it; a frozen pile needs two natural cards to take.', 'A natural canasta is worth 500, a mixed one 300. To go out you need a canasta (two in the 2-player game).']
+  },
   klondike: {
     title: 'Klondike', goal: 'Move all 52 cards onto the four foundation piles, Ace up to King, one pile per suit.',
     points: ['Seven columns are dealt with only the top card face up.', 'Build down on the columns in alternating colours (a red 6 on a black 7). You can move a whole run at once.', 'Only a King (or a run starting with a King) may go on an empty column.', 'Tap the stock to turn over one card (or three, in Draw 3). Playable cards go to a column or a foundation.', 'Foundations start with an Ace and go up in one suit.', 'Stuck? Undo, or press ✕ to cancel the game.']

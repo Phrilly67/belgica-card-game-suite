@@ -42,8 +42,13 @@ export interface GameChoice { id: string; name: string; detail: string }
 
 /** how many people each family-table game really needs (not the lobby's seat count) */
 export const GAME_LIMITS: Record<string, { min: number; max: number }> = {
-  'rummy-100': { min: 2, max: 4 }, 'rummy-500': { min: 2, max: 4 }, hearts: { min: 4, max: 4 }, rush: { min: 2, max: 4 }
+  'rummy-100': { min: 2, max: 4 }, 'rummy-500': { min: 2, max: 4 }, hearts: { min: 4, max: 4 }, rush: { min: 2, max: 4 },
+  president: { min: 3, max: 7 }, canasta: { min: 2, max: 4 }
 };
+/** games whose lobby has more (or fewer) than the usual four seats; the table grows or shrinks when the host picks the game */
+export const GAME_SEATS: Record<string, number> = { president: 7 };
+/** with computer players switched on, President plays with at least this many seats */
+export const PRESIDENT_FILL = 5;
 export interface StartCheck { ok: boolean; reason: string }
 /** someone with no seat credentials asking to take over the seat of a player who has gone quiet; only the host can approve it */
 export interface Claim { clientId: string; name: string; seat: number; attempt: string }
@@ -70,9 +75,28 @@ export class TableHost {
   /** the game the host picked for this table (family tables): nothing is dealt until the host has chosen one and pressed Start */
   game: GameChoice | null = null;
   needsGame = false;
-  setGame(g: GameChoice, target: number): void { this.game = g; this.target = target; this.changed(); }
+  private baseSeats = 4;
+  setGame(g: GameChoice, target: number): void {
+    const want = GAME_SEATS[g.id] ?? this.baseSeats;
+    if (!this.state && want !== this.seats.length) this.resizeTable(want);
+    this.game = g; this.target = target; this.changed();
+  }
+  /** Lobby only: grow the table with open seats, or shrink it by dropping open ones (people are never removed). */
+  private resizeTable(n: number): void {
+    const keep = this.seats.filter((s) => s.kind !== 'open');
+    if (keep.length > n) return;
+    this.seats = [...keep, ...Array.from({ length: n - keep.length }, () => ({ kind: 'open' as SeatKind, name: 'Open seat' }))];
+    this.seats.forEach((s, i) => { if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId) this.send(s.clientId, 'welcome', { seat: i, token: s.token, attempt: s.attempt }); });
+  }
+  /** Just before the hand-off: a table with computer players gets its final size (President 5 to 7 seats, Canasta 4). */
+  private sizeForGame(): void {
+    const id = this.game?.id; const humans = this.seats.filter((s) => s.kind === 'human').length;
+    if (id === 'president') this.resizeTable(Math.max(PRESIDENT_FILL, humans));
+    else if (id === 'canasta') this.resizeTable(4);
+  }
 
   constructor(readonly room: string, players: number, public target = 100, snapshot?: HostSnapshot) {
+    this.baseSeats = players;
     this.seats = snapshot
       ? snapshot.seats.map((s) => ({ ...s, connected: s.kind === 'ai' }))
       : Array.from({ length: players }, () => ({ kind: 'open' as SeatKind, name: 'Open seat' }));
@@ -143,6 +167,7 @@ export class TableHost {
     const here = this.connectedHumans();
     const away = this.humans() - here;
     if (here > lim.max) return { ok: false, reason: `${this.game?.name ?? 'This game'} takes at most ${lim.max} players` };
+    if (this.game?.id === 'canasta' && !this.fillComputers && here === 3) return { ok: false, reason: 'Canasta needs 2 or 4 players: add a computer player or wait for one more person' };
     if (!this.fillComputers) {
       if (away > 0) return { ok: false, reason: `${away === 1 ? 'A player is' : `${away} players are`} reconnecting: wait, or remove ${away === 1 ? 'them' : 'them'}` };
       if (here < lim.min) return { ok: false, reason: lim.min === lim.max ? `${this.game?.name ?? 'This game'} needs all ${lim.min} seats filled (${here} here)` : `Needs at least ${lim.min} people here (${here} now)` };
@@ -228,6 +253,7 @@ export class TableHost {
   handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } | null {
     if (!this.startCheck().ok) return null;
     if (!this.fillComputers) this.dropOpenSeats(); // "Only us": the game has just the people who joined
+    else this.sizeForGame();
     this.send('*', 'lobby', { seats: this.lobby(), started: true, look: this.look, game: this.game });
     const out = { room: this.room, hostId: this.hostId, seats: this.seats.map((s) => ({ ...s })), channels: this.channels.map((c) => c.ch), look: this.look, target: this.target };
     this.stopBeat();
