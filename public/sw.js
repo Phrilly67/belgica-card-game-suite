@@ -10,6 +10,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (/\/admin(\.html|-|\.webmanifest)/.test(url.pathname) || url.pathname.includes('/assets/admin')) return; // the admin console is never cached or served from cache
   if (cacheFirst(url)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
       if (r.ok) { const c = r.clone(); caches.open(VERSION).then((x) => x.put(req, c)); }
