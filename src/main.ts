@@ -26,6 +26,7 @@ import { presence } from './net/presence';
 import { validateRoomCode } from './net/invites';
 import { h } from './ui/dom';
 import { sfx } from './ui/audio';
+import { maybeSuggestInstall } from './ui/install';
 
 const app = document.getElementById('app')!;
 let current: Screen | null = null;
@@ -56,6 +57,7 @@ document.addEventListener('touchend', (e) => {
 }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 startTelemetry();
+window.setTimeout(() => { if (MENU_ROUTES.includes(route)) maybeSuggestInstall(); }, 3500);
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); else music.kick(); }, { passive: true });
 
 const nav: Nav = {

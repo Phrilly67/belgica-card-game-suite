@@ -455,3 +455,11 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .bidpanel .bidgrid .btn { padding: 8px 0; min-width: 0; }
 .bidpanel small { display: block; margin-top: 6px; color: rgba(247, 240, 221, .75); font: 600 11px var(--sans); }
 .musicbtn.off { opacity: .45; text-decoration: line-through; }
+.panel.install { text-align: left; }
+.panel.install h2 { text-align: center; font-size: 24px; }
+.panel.install .iicon { display: block; margin: 0 auto 6px; width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+.panel.install .isub { text-align: center; color: var(--mut, #9aa3bd); font-size: 14px; margin: 4px 0 12px; }
+.istep { display: flex; gap: 12px; align-items: center; background: rgba(255, 255, 255, .06); border: 1px solid rgba(227, 194, 109, .3); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+.istep b { display: block; font-size: 15px; }
+.istep small { color: #b7bfd6; font-size: 12.5px; }
+.inum { flex: none; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(#f1d68a, #c9a24c); color: #1a1405; font-weight: 700; display: grid; place-items: center; }
