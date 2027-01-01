@@ -64,6 +64,10 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };
   let selected: string[] = []; let lastRound = -1; let endShown = false; let endTimer = 0; let prev: PView | null = null;
+  // the table pile: earlier sets stay underneath (slightly skewed) until the trick ends, then sweep to whoever took it
+  type Pos = { id: string; x: number; y: number };
+  let curSet: { lead: string; by: number; pos: Pos[] } | null = null; let pile: (Pos & { rot: number })[][] = []; let sweep: { ids: Pos[]; timer: number } | null = null;
+  const skew = (id: string): number => { let n = 0; for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) % 997; return (n % 15) - 7; };
   const nm = (seat: number): string => (seat === ctl.me ? 'You' : ctl.names()[seat] || `Seat ${seat + 1}`);
   const titleOf = (v: PView, seat: number): string => { if (!v.prevOrder) return ''; const i = v.prevOrder.indexOf(seat); return i >= 0 ? titles(v.n)[i] : ''; };
 
@@ -98,7 +102,7 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
     const v = ctl.view(); if (!L.W) layout();
     if (!v) { banner.className = 'banner'; banner.textContent = 'Waiting for the host…'; playBtn.toggleAttribute('disabled', true); return; }
     const fresh = v.round !== lastRound;
-    if (fresh) { lastRound = v.round; endShown = false; selected = []; layer.clear(); root.querySelector('.endpanel')?.remove(); window.clearTimeout(endTimer); }
+    if (fresh) { lastRound = v.round; endShown = false; selected = []; layer.clear(); curSet = null; pile = []; if (sweep) { window.clearTimeout(sweep.timer); sweep = null; } root.querySelector('.endpanel')?.remove(); window.clearTimeout(endTimer); }
     const { cw, ch, m, W, H } = L; const mine = ctl.me; const myTurn = v.phase === 'play' && v.turn === mine;
     info.textContent = `Round ${v.round}/${v.rounds} · you ${v.scores[mine]} pts${v.out.includes(mine) ? ` · out #${v.out.indexOf(mine) + 1}` : ''}`;
     const others = [...Array(v.n).keys()].map((i) => (mine + 1 + i) % v.n).filter((s) => s !== mine);
@@ -124,11 +128,33 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
       put(c.id, cx, cy + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh || !layer.has(c.id) ? { x: W / 2, y: -ch, up: false } : undefined, delay: fresh ? i * 35 : 0 });
       const el = layer.el(c.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!ranks && !ranks.has(prank(c)) && !(gv));
     });
-    // the set on the table
+    // the set on the table, with earlier sets of this trick left underneath
+    const seat = (p: number): { x: number; y: number } => {
+      if (p === mine) return { x: W / 2 - cw / 2, y: H };
+      const k = others.indexOf(p); return { x: W * (k + 1) / (others.length + 1) - cw / 2, y: -ch };
+    };
+    const reduce = settings().reduceMotion;
     if (v.table) {
+      if (sweep) { window.clearTimeout(sweep.timer); sweep = null; }
+      const lead = v.table.cards[0].id;
+      if (curSet && curSet.lead !== lead) { pile.push(curSet.pos.map((q) => ({ ...q, rot: skew(q.id) }))); if (pile.length > 3) pile.shift(); }
       const k = v.table.cards.length, sw = cw * 0.8, tw = cw + sw * (k - 1), tx = Math.round((W - tw) / 2), ty = Math.max(ch * 0.15, H * 0.38 - ch * 0.6);
-      v.table.cards.forEach((c, i) => put(c.id, tx + i * sw, ty, 300 + i, true, { from: !layer.has(c.id) ? { x: W / 2 - cw / 2, y: v.table!.by === mine ? H : -ch, up: true } : undefined }));
+      const isNew = !curSet || curSet.lead !== lead;
+      const from = seat(v.table.by);
+      const pos: Pos[] = v.table.cards.map((c, i) => ({ id: c.id, x: tx + i * sw, y: ty }));
+      pos.forEach((q, i) => put(q.id, q.x, q.y, 300 + i, true, { from: !layer.has(q.id) ? { x: from.x, y: from.y, up: true } : undefined, delay: isNew ? i * 60 : 0 }));
+      curSet = { lead, by: v.table.by, pos };
+      pile.forEach((set, si) => set.forEach((q, i) => put(q.id, q.x + (si - pile.length) * 5, q.y + (si - pile.length) * 4, 200 + si * 10 + i, true, { rot: q.rot })));
+    } else if (curSet || pile.length) {
+      // trick over: everything slides to the player who took it, then disappears
+      const all = [...pile.flat(), ...(curSet ? curSet.pos : [])]; const to = seat(curSet ? curSet.by : mine);
+      if (!reduce && all.length && v.phase === 'play') {
+        all.forEach((q, i) => put(q.id, to.x, to.y, 400 + i, true, { delay: i * 25 }));
+        sweep = { ids: all, timer: window.setTimeout(() => { sweep = null; render(); }, 900) };
+      }
+      curSet = null; pile = [];
     }
+    if (sweep) sweep.ids.forEach((q) => keep.add(q.id));
     layer.prune(keep);
     // banner and buttons
     const err = ctl.error();
