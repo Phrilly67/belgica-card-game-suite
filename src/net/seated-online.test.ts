@@ -99,3 +99,35 @@ describe('Canasta adapter', () => {
     }
   });
 });
+
+describe('Spades and Cribbage online', () => {
+  it('Spades: host + 1 guest + 2 computers, each seat sees only its own cards', async () => {
+    const { spadesAdapter } = await import('../games/spades/adapter');
+    const hub = new MemoryHub();
+    const hostId = newId(); const g1 = newId();
+    const seats: Seat[] = [
+      { kind: 'human', name: 'Host', clientId: hostId, token: 'th', connected: true },
+      { kind: 'human', name: 'Gast', clientId: g1, token: 't1', connected: true },
+      { kind: 'ai', name: 'A' }, { kind: 'ai', name: 'B' }
+    ];
+    const host = new GameHost(spadesAdapter('easy'), { room: 'sp', hostId, seats, channels: [hub.create()], look: null, target: 500 }, ['A', 'B']);
+    host.aiDelay = 0; host.begin();
+    const c1 = new GameClient<never, never>({ ch: hub.create(), room: 'sp', clientId: g1, seat: 1, token: 't1', hostId, look: null });
+    await tick(40);
+    const mine = host.viewForSeat(0)!, theirs = (c1 as unknown as { view: { hand: { id: string }[]; seat: number } }).view;
+    expect(theirs.seat).toBe(1);
+    expect(mine.hand).toHaveLength(13); expect(theirs.hand).toHaveLength(13);
+    expect(new Set([...mine.hand, ...theirs.hand].map((c) => c.id)).size).toBe(26);
+    c1.close(); host.close();
+  });
+  it('Cribbage: views hide the opponents cards for 2, 3 and 4 players', async () => {
+    const { cribbageAdapter } = await import('../games/cribbage/adapter');
+    for (const n of [2, 3, 4] as const) {
+      const ad = cribbageAdapter(n, 'easy'); const s = ad.fresh(121, 11);
+      const v0 = ad.view(s, 0), v1 = ad.view(s, 1);
+      expect(v0.hand.length).toBe(n === 2 ? 6 : 5);
+      expect(v0.hand.map((c) => c.id)).not.toEqual(v1.hand.map((c) => c.id));
+      expect(JSON.stringify(v0)).not.toContain(v1.hand[0].id);
+    }
+  });
+});

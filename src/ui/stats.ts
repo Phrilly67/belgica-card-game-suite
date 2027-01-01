@@ -10,6 +10,8 @@ export interface Stats {
   bridge?: { boards: number; made: number };
   shithead?: { games: number; shithead: number };
   rush?: { rounds: number; roundsWon: number; matchesWon: number };
+  cribbage?: { matches: number; matchesWon: number };
+  spades?: { deals: number; dealsWon: number; matchesWon: number };
   president?: { rounds: number; firsts: number; matchesWon: number };
   canasta?: { hands: number; handsWon: number; matchesWon: number };
 }

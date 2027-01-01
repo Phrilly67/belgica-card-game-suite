@@ -1,6 +1,14 @@
 // Basic rules for every game, shown from the (i) button on each game card.
 export interface RuleSet { title: string; goal: string; points: string[] }
 export const RULES: Record<string, RuleSet> = {
+  cribbage: {
+    title: 'Cribbage', goal: 'Be first to peg 121 points (or 61 in the short game) around the board, scoring in the play and in the show.',
+    points: ['Discard to the crib (2 cards with 2 players, 1 card with 3 or 4). The crib belongs to the dealer. A jack turned as the starter gives the dealer 2.', 'The play: take turns adding cards to a count that may not pass 31. Fifteen or 31 = 2, pairs 2/6/12, runs of 3 or more = their length, last card or go = 1.', 'The show: every 15 = 2, pairs, runs, flush (4 in the hand, 5 in the crib) and nobs (jack of the starter suit) = 1. Dealer counts the crib last.', 'Score on the way: you win the moment you reach the target, even in the middle of the play.', 'Four players: two partnerships share a score.']
+  },
+  spades: {
+    title: 'Spades', goal: 'Win exactly (or more than) the tricks your side bid. First side to 500 points wins; at -200 you lose.',
+    points: ['Four players, partners sit opposite. Spades are always trump.', 'Each bids 0 to 13 tricks; a bid of 0 is nil (take no tricks at all). Your side\'s contract is the two bids added together.', 'Follow suit if you can. You may not lead a spade until spades have been played (broken) unless you hold only spades.', 'Made: 10 points per trick bid plus 1 per extra trick (a bag). Missed: minus 10 per trick bid. Every 10 bags cost 100.', 'Nil made: +100. Nil broken: -100 (and the tricks count as bags).']
+  },
   president: {
     title: 'President', goal: 'Be the first to get rid of all your cards. The order in which players finish decides their title, and the title decides who gives cards to whom next round.',
     points: ['3 to 7 players, one deck dealt to everybody. Card order, low to high: 3 4 5 6 7 8 9 10 J Q K A 2.', 'The holder of the 3 of clubs leads round 1. Later rounds the player who finished last leads.', 'The leader plays one card, or a pair, three or four of a kind. The next players must play the SAME NUMBER of cards of a HIGHER rank, or pass.', 'Passed? You stay out until the table is cleared. When everybody else has passed, the last player to play starts again.', 'Play your last card and you are out. Finishing places give points: first place scores the most. The match runs for 3, 5 or 10 rounds.', 'Before each new round the bottom players hand their best cards to the top players, who give back any cards they like. Titles: President, Vice President, Citizen, Vice Jester, Jester.']

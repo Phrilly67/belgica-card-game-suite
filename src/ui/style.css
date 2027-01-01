@@ -429,3 +429,29 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .pilelbl.frozen { color: #9fd8ff; }
 .card.canasta-nat { filter: drop-shadow(0 0 5px #e6cd8a); }
 .card.canasta-mix { filter: drop-shadow(0 0 5px #8ac0e6); }
+
+/* Cribbage scoreboard and show panel */
+.cribscore { padding: 2px 10px 4px; display: grid; gap: 3px; }
+.cribscore .srow { display: grid; grid-template-columns: 64px 1fr 34px; align-items: center; gap: 6px; font: 700 11px var(--sans); color: rgba(247, 240, 221, .85); }
+.cribscore .srow.me .sn { color: var(--gold); }
+.cribscore .sn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cribscore .sv { text-align: right; color: var(--gold); }
+.cribscore .track { position: relative; height: 8px; border-radius: 6px; background: rgba(10, 16, 32, .72); border: 1px solid rgba(230, 205, 138, .3); }
+.cribscore .track i { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: linear-gradient(90deg, #8a6a1f, #e6cd8a); transition: width .6s; }
+.cribscore .track b { position: absolute; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #fff6d6; box-shadow: 0 0 6px #e6cd8a; transition: left .6s; }
+.pilelbl.big { font-size: 15px; }
+.minicard { width: 38px; height: auto; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.showrow { padding: 6px 0; border-bottom: 1px solid rgba(230, 205, 138, .18); }
+.showrow .who { display: flex; justify-content: space-between; font: 700 13px var(--serif); color: var(--gold); }
+.showrow .cards { display: flex; gap: 3px; align-items: center; margin: 4px 0; }
+.showrow .cards i { color: var(--gold); padding: 0 4px; font-style: normal; }
+.showrow small { color: rgba(247, 240, 221, .75); font: 600 11px var(--sans); }
+.panel.scroll { max-height: 86%; overflow-y: auto; }
+.srow.tot { display: flex; justify-content: space-around; padding: 8px 0; font: 700 13px var(--sans); color: var(--gold); }
+
+.bidpanel { position: absolute; left: 6%; right: 6%; top: 34%; z-index: 20; padding: 10px; border-radius: 14px; background: rgba(10, 16, 32, .9); border: 1.5px solid var(--gold); text-align: center; }
+.bidpanel .bidhead { font: 700 14px var(--serif); color: var(--gold); margin-bottom: 6px; }
+.bidpanel .bidgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.bidpanel .bidgrid .btn { padding: 8px 0; min-width: 0; }
+.bidpanel small { display: block; margin-top: 6px; color: rgba(247, 240, 221, .75); font: 600 11px var(--sans); }
+.musicbtn.off { opacity: .45; text-decoration: line-through; }

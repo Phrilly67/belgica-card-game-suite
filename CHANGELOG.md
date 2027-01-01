@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.12.0 (preview, Issue #4 batch A: Canasta + President; not released)
+
+- Issue #4 batch B (preview): Cribbage (2-4 players) and Spades, with rules docs, engines, AI, solo and online. See docs/ISSUE-4-BATCH-B.md.
+- Music: the ♪ button in every game is now a music on/off switch, and music recovers after the phone pauses audio.
+- Fix (database, already live): admin overview query failed, so the admin page wrongly said "not an admin" (migration 0002b).
 - New: President (3-7 players, Easy/Medium/Hard computer players, exchange of cards between rounds, titles, 3/5/10 rounds) and Canasta (4 players in partnerships or the 2-player variant, first to 5,000).
 - Both play solo and online through the family lobby (host-authoritative, private views per seat, rejoin). The lobby grows to 7 seats for President and back to 4 for other games; with computer players on, President plays with at least 5 seats.
 - Rules documents: docs/rules/president.md, docs/rules/canasta.md. Engines, AI and tests: src/games/president, src/games/canasta; online tests in src/net/seated-online.test.ts.

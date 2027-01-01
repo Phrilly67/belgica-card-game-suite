@@ -1,6 +1,6 @@
 // Background music: a shuffled playlist per environment, crossfaded, routed through the "music" bus so the
 // volume slider works on iPhone (where <audio>.volume is read-only). Starts only after a user gesture.
-import { musicBus } from './audio';
+import { musicBus, unlockAudio } from './audio';
 
 const FADE = 2.5; // seconds
 /** Tracks that play in every scene, mixed in with the scene's own music. */
@@ -18,13 +18,45 @@ class MusicPlayer {
   private pos = 0;
   private cur: { el: HTMLAudioElement; gain: GainNode } | null = null;
   private wanted = false;
+  private muted = false;
   private key = '';
+  private listeners = new Set<() => void>();
 
   constructor() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.cur?.el.pause();
-      else if (this.wanted && this.cur) void this.cur.el.play().catch(() => undefined);
+      else this.kick();
     });
+    // Watchdog: phones pause audio on calls, Siri, locking, Bluetooth changes, etc. Recover by ourselves when we can.
+    window.setInterval(() => this.kick(true), 4000);
+  }
+
+  /** Is music currently audible (wanted and not paused by the user)? */
+  get on(): boolean { return this.wanted && !this.muted; }
+  onChange(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  private emit(): void { this.listeners.forEach((f) => f()); }
+
+  /** The ♪ button: switch music off/on. Turning on also revives a stalled player. Must run from a tap. */
+  toggle(): boolean {
+    if (this.on) { this.muted = true; this.cur?.el.pause(); this.emit(); return false; }
+    this.muted = false; this.wanted = true; unlockAudio(); this.cur?.el ? this.revive() : this.next(); this.emit();
+    return true;
+  }
+
+  /** Restart playback if it should be playing but is not. quiet=true: only act when no gesture is needed. */
+  kick(quiet = false): void {
+    if (!this.wanted || this.muted || document.hidden) return;
+    const bus = musicBus(); const ctx = bus?.context as AudioContext | undefined;
+    if (ctx && ctx.state !== 'running') { void ctx.resume().catch(() => undefined); if (quiet) return; }
+    const c = this.cur;
+    if (!c) { if (!quiet) this.next(); return; }
+    if (c.el.paused || c.el.ended || c.el.error) this.revive();
+  }
+
+  private revive(): void {
+    const c = this.cur; if (!c) return this.next();
+    if (c.el.error || c.el.ended) return this.next();
+    void c.el.play().catch(() => { /* still blocked: try a fresh track on the next tap */ });
   }
 
   /** Use this playlist (no-op if unchanged). */
@@ -36,14 +68,16 @@ class MusicPlayer {
     this.tracks = tracks;
     this.order = shuffled(tracks.length);
     this.pos = 0;
-    if (this.wanted) this.next();
+    if (this.wanted && !this.muted) this.next();
   }
 
   /** Called from a user gesture (first tap) — iOS refuses audio otherwise. */
   start(): void {
     this.wanted = true;
+    if (this.muted) return;
     if (!this.cur) this.next();
-    else void this.cur.el.play().catch(() => undefined);
+    else this.kick();
+    this.emit();
   }
 
   private next(): void {
@@ -62,6 +96,8 @@ class MusicPlayer {
     const old = this.cur;
     this.cur = { el, gain };
     el.addEventListener('ended', () => this.cur?.el === el && this.next());
+    el.addEventListener('error', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && this.next(), 1500); });
+    el.addEventListener('stalled', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && el.paused && !this.muted && this.revive(), 3000); });
     el.addEventListener('timeupdate', () => {
       // start the next track early so they overlap
       if (this.cur?.el === el && el.duration && el.duration - el.currentTime < FADE && !el.dataset.handed) {

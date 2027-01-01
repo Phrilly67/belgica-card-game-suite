@@ -9,7 +9,7 @@ import { FAN_DROP, fanAt } from './fan';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { exitButton, gameTitle, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { OnlineParams, openSeated } from './seated';
 import { ruleBox } from './rulebox';
@@ -42,7 +42,7 @@ export function mountPresidentSetup(nav: Nav): Screen {
       h('div', { class: 'stack', style: 'margin-top:14px' }, h('button', { class: 'btn primary big', onclick: () => nav.go('president', { n, rounds, level }) }, 'Deal')));
   };
   draw();
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('President')), rulesButton('president')), body);
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('President')), musicButton(), rulesButton('president')), body);
   return { el: root, destroy: () => env.destroy() };
 }
 
@@ -59,7 +59,7 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
   const info = h('span', {});
   const playBtn = h('button', { class: 'btn primary', onclick: () => commit() }, 'Play');
   const passBtn = h('button', { class: 'btn', onclick: () => doPass() }, 'Pass');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('President'), h('div', { class: 'stats' }, info)), rulesButton('president'), exitButton(nav, SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('President'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('president'), exitButton(nav, SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     oppEl, banner, board, h('div', { class: 'toolbar' }, passBtn, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };

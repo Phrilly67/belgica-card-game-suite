@@ -43,7 +43,7 @@ export interface GameChoice { id: string; name: string; detail: string }
 /** how many people each family-table game really needs (not the lobby's seat count) */
 export const GAME_LIMITS: Record<string, { min: number; max: number }> = {
   'rummy-100': { min: 2, max: 4 }, 'rummy-500': { min: 2, max: 4 }, hearts: { min: 4, max: 4 }, rush: { min: 2, max: 4 },
-  president: { min: 3, max: 7 }, canasta: { min: 2, max: 4 }
+  president: { min: 3, max: 7 }, canasta: { min: 2, max: 4 }, cribbage: { min: 2, max: 4 }, spades: { min: 4, max: 4 }
 };
 /** games whose lobby has more (or fewer) than the usual four seats; the table grows or shrinks when the host picks the game */
 export const GAME_SEATS: Record<string, number> = { president: 7 };

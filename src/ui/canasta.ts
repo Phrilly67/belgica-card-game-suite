@@ -8,7 +8,7 @@ import { preloadCrowd, sfx } from './audio';
 import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { exitButton, gameTitle, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { OnlineParams, openSeated } from './seated';
 import { ruleBox } from './rulebox';
@@ -53,7 +53,7 @@ export function mountCanastaSetup(nav: Nav): Screen {
       h('div', { class: 'stack', style: 'margin-top:14px' }, h('button', { class: 'btn primary big', onclick: () => nav.go('canasta', { n, level }) }, 'Deal')));
   };
   draw();
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Canasta')), rulesButton('canasta')), body);
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Canasta')), musicButton(), rulesButton('canasta')), body);
   return { el: root, destroy: () => env.destroy() };
 }
 
@@ -72,7 +72,7 @@ export function mountCanasta(nav: Nav, params: CanastaParams = {}): Screen {
   const bTake = h('button', { class: 'btn', onclick: () => take() }, 'Take pile');
   const bMeld = h('button', { class: 'btn', onclick: () => meld() }, 'Meld');
   const bDisc = h('button', { class: 'btn primary', onclick: () => discard() }, 'Discard');
-  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Canasta'), h('div', { class: 'stats' }, info)), rulesButton('canasta'), exitButton(nav, SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
+  root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Canasta'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('canasta'), exitButton(nav, SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     oppEl, banner, board, h('div', { class: 'toolbar' }, bDraw, bTake, bMeld, bDisc));
 
   let L = { cw: 60, ch: 84, m: 8, W: 0, H: 0 };

@@ -10,7 +10,7 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { ruleBox } from './rulebox';
-import { exitButton, gameTitle, rulesButton } from './exit';
+import { exitButton, gameTitle, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { drawFan, fanHalf, fanOrigin, seatFan } from './oppfan';
 import { PILE_SCALE, renderPiles } from './piles';
@@ -74,7 +74,7 @@ export function mountHearts(nav: Nav, params: HeartsParams = {}): Screen {
   const info = h('span', {});
   const playBtn = h('button', { class: 'btn primary', onclick: () => commitSelected() }, 'Play');
   root.append(
-    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Hearts'), h('div', { class: 'stats' }, info)), rulesButton('hearts'), exitButton(nav, params.online ? 'bc.hearts.online' : SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
+    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Hearts'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('hearts'), exitButton(nav, params.online ? 'bc.hearts.online' : SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 360, H: 500 };

@@ -10,6 +10,8 @@ import { hasSavedSol } from './solitaire';
 import { hasSavedHearts } from './hearts';
 import { hasSavedPresident } from './president';
 import { hasSavedCanasta } from './canasta';
+import { hasSavedCribbage } from './cribbage';
+import { hasSavedSpades } from './spades';
 import { hasSavedTrumps } from './trumps';
 import { RULES } from './rules';
 import { hasSavedBridge } from './bridge';
@@ -154,6 +156,8 @@ export function mountGames(nav: Nav): Screen {
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
         live('Shithead', hasSavedShithead() ? 'Your game is waiting.' : 'Three cards down, three up, three in hand. Get rid of them all — the last one left is the Shithead. 2–4 players.', hasSavedShithead() ? 'Continue' : 'Play', () => nav.go('shithead', { resume: hasSavedShithead() }), 'shithead'),
+        live('Cribbage', hasSavedCribbage() ? 'Your match is waiting.' : 'Discard to the crib, peg to 31, count fifteen-two: the classic race to 121.', hasSavedCribbage() ? 'Continue' : 'Play', () => hasSavedCribbage() ? nav.go('cribbage', { resume: true }) : nav.go('cribbage-setup'), 'cribbage'),
+        live('Spades', hasSavedSpades() ? 'Your match is waiting.' : 'Bid your tricks with your partner; spades are trump. First side to 500.', hasSavedSpades() ? 'Continue' : 'Play', () => hasSavedSpades() ? nav.go('spades', { resume: true }) : nav.go('spades-setup'), 'spades'),
         live('Canasta', hasSavedCanasta() ? 'Your match is waiting.' : 'The classic meld game with partners: build canastas, freeze the pile, race to 5,000.', hasSavedCanasta() ? 'Continue' : 'Play', () => hasSavedCanasta() ? nav.go('canasta', { resume: true }) : nav.go('canasta-setup'), 'canasta'),
         live('President', hasSavedPresident() ? 'Your match is waiting.' : 'Climb from Jester to President: get rid of your cards first. 3 to 7 players.', hasSavedPresident() ? 'Continue' : 'Play', () => hasSavedPresident() ? nav.go('president', { resume: true }) : nav.go('president-setup'), 'president'),
         live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own suit-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
