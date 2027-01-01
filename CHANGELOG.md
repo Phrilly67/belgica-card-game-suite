@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.12.0 (preview, Issue #4 batch A: Canasta + President; not released)
+## 0.12.0 (2027-01-01): Canasta, President, Cribbage, Spades, music button
 
 - Issue #4 batch B (preview): Cribbage (2-4 players) and Spades, with rules docs, engines, AI, solo and online. See docs/ISSUE-4-BATCH-B.md.
 - Music: the ♪ button in every game is now a music on/off switch, and music recovers after the phone pauses audio.
