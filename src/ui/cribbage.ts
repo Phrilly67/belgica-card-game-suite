@@ -66,7 +66,7 @@ export function mountCribbage(nav: Nav, params: CribbageParams = {}): Screen {
   root.append(h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Cribbage'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('cribbage'), exitButton(nav, SAVE, params.online?.guest ? 'guest' : params.online?.host ? 'host' : 'solo')),
     scoreEl, oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
-  let L = { cw: 60, ch: 84, m: 8, W: 0, H: 0 }; let selected: string[] = []; let lastDeal = -1; let endShown = false; let endTimer = 0; let lastEvtKey = ''; let evtText = ''; let evtTimer = 0;
+  let L = { cw: 60, ch: 84, m: 8, W: 0, H: 0 }; let selected: string[] = []; let lastDeal = -1; let endShown = false; let endTimer = 0; let toCrib: string[] = []; let cribTimer = 0; let lastEvtKey = ''; let evtText = ''; let evtTimer = 0;
   const nm = (s: number): string => (s === ctl.me ? 'You' : ctl.names()[s] || `Seat ${s + 1}`);
   const teamName = (t: number, v: CView): string => (v.n === 4 ? (t === v.team ? 'Us' : 'Them') : nm(t));
   const layout = (): void => { const W = board.clientWidth, H = board.clientHeight; if (!W) return; const cw = Math.round(Math.max(44, Math.min(78, W * 0.16, (H * (W > H * 1.6 ? 0.34 : 0.2)) / 1.4))); L = { cw, ch: Math.round(cw * 1.4), m: Math.max(6, Math.round(W * 0.02)), W, H }; layer.setSize(L.cw, L.ch); };
@@ -76,7 +76,7 @@ export function mountCribbage(nav: Nav, params: CribbageParams = {}): Screen {
 
   function commit(): void {
     const v = ctl.view(); if (!v) return;
-    if (v.phase === 'discard') { const need = discardCount(v.n); if (v.discarded[ctl.me]) return; if (selected.length !== need) return say(`Choose ${need} card${need > 1 ? 's' : ''} for the crib`); const ids = selected.slice(); selected = []; sfx.deal(); act({ type: 'discard', ids }); return; }
+    if (v.phase === 'discard') { const need = discardCount(v.n); if (v.discarded[ctl.me]) return; if (selected.length !== need) return say(`Choose ${need} card${need > 1 ? 's' : ''} for the crib`); const ids = selected.slice(); selected = []; sfx.deal(); toCrib = ids; act({ type: 'discard', ids }); render(); return; }
     if (v.phase === 'peg' && v.turn === ctl.me) { if (selected.length !== 1) return say('Select one card to play'); const id = selected[0]; selected = []; sfx.place(); act({ type: 'play', id }); }
   }
 
@@ -102,6 +102,10 @@ export function mountCribbage(nav: Nav, params: CribbageParams = {}): Screen {
     const cribY = Math.max(ch * 0.55, H * 0.13), cs = 0.72;
     const cx = W / 2 - cw * cs - m;
     const crib = v.phase === 'discard' ? v.discarded.filter(Boolean).length * discardCount(v.n) + (v.n === 3 ? 1 : 0) : 4;
+    // my discards slide face-down onto the crib
+    if (fresh) toCrib = [];
+    toCrib.forEach((id, k) => put(id, id, cx + (Math.min(4, crib) - 1) * 3, cribY - (Math.min(4, crib) - 1) * 2, 45 + k, false, cs));
+    if (toCrib.length && v.phase !== 'discard' && !cribTimer) cribTimer = window.setTimeout(() => { toCrib = []; cribTimer = 0; render(); }, 900);
     for (let k = 0; k < Math.min(4, crib); k++) put(`crib-${k}`, '', cx + k * 3, cribY - k * 2, 30 + k, false, cs);
     cribLbl.textContent = `Crib · ${nm(v.dealer).split(" ")[0]}`; cribLbl.style.left = `${cx - 20}px`; cribLbl.style.top = `${cribY + ch * cs + 2}px`; cribLbl.style.width = `${cw * cs + 40}px`; cribLbl.style.whiteSpace = "nowrap";
     if (v.starter) put(v.starter.id, v.starter.id, W / 2 + m, cribY, 34, true, cs, { from: !layer.has(v.starter.id) ? { x: cx, y: cribY, up: false } : undefined });

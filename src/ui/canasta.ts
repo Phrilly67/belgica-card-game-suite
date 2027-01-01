@@ -152,7 +152,7 @@ export function mountCanasta(nav: Nav, params: CanastaParams = {}): Screen {
     for (let i = 0; i < Math.min(3, Math.ceil(v.stockCount / 10)); i++) put(`stk${i}`, '', sx + i * 1.5, sy - i * 1.5, 50 + i, false, ss);
     stockLbl.textContent = `${v.stockCount}`; stockLbl.style.left = `${sx}px`; stockLbl.style.top = `${sy + ch * ss + 1}px`; stockLbl.style.width = `${sw}px`;
     const px = wide ? sx + sw + m * 2 : W / 2 + m * 2, pv = v.pile.slice(-3);
-    pv.forEach((c, i) => put(c.uid, c.id, px + (i - pv.length + 1) * cw * 0.14, sy, 60 + i, true, ss));
+    pv.forEach((c, i) => put(c.uid, c.id, px + (i - pv.length + 1) * cw * 0.14, sy, 60 + i, true, ss, { from: !fresh && !layer.has(c.uid) ? { x: W / 2 - cw / 2, y: -ch, up: false } : undefined })); // an opponent's discard slides in from their side
     pileLbl.textContent = v.pile.length ? `${v.pile.length}${v.frozen ? ' · frozen' : ''}` : 'empty'; pileLbl.style.left = `${px}px`; pileLbl.style.top = `${sy + ch * ss + 1}px`; pileLbl.style.width = `${sw}px`; pileLbl.classList.toggle('frozen', v.frozen);
     if (wide) meldRow(t, sy, 0.56, 120, px + sw + cw * 0.6 + m * 2); else meldRow(t, sy + ch * ss + 20, 0.56, 120);
     // my hand: one fan row, or two rows when there are many cards
