@@ -3,6 +3,7 @@ import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
+import { startTelemetry, trackRoute } from './core/telemetry';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
 import { GinParams, mountGin } from './ui/gin';
@@ -45,10 +46,12 @@ document.addEventListener('touchend', (e) => {
   lastTouchEnd = now;
 }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+startTelemetry();
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
 
 const nav: Nav = {
   go(route: Route, params: Record<string, unknown> = {}): void {
+    trackRoute(route);
     current?.destroy();
     current?.el.remove();
     let s: Screen;

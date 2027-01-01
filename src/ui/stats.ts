@@ -1,3 +1,4 @@
+import { trackResult } from '../core/telemetry';
 export interface Stats {
   klondike: { played: number; won: number; bestScore: number; bestTime: number };
   rummy: { rounds: number; roundsWon: number; matchesWon: number };
@@ -23,6 +24,7 @@ export function getStats(): Stats {
   }
 }
 export function mutateStats(fn: (s: Stats) => void): void {
+  trackResult();
   const s = getStats();
   fn(s);
   try {

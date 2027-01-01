@@ -1,0 +1,95 @@
+// Belgica Cards admin dashboard (admin.html). Sign in with an emailed code (Supabase Auth); only users listed in belgica.admins can read data.
+const URL_ = import.meta.env.VITE_SUPABASE_URL as string;
+const KEY = import.meta.env.VITE_SUPABASE_KEY as string;
+const SKEY = 'bc.admin.session.v1';
+const app = document.getElementById('app')!;
+
+interface Session { access_token: string; refresh_token: string }
+const el = (tag: string, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElement => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  e.append(...kids);
+  return e;
+};
+const load = (): Session | null => { try { return JSON.parse(localStorage.getItem(SKEY) ?? 'null'); } catch { return null; } };
+const save = (s: Session | null): void => { if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); };
+
+async function auth(path: string, body: unknown, query = ''): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  const r = await fetch(`${URL_}/auth/v1/${path}${query}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(body) });
+  return { ok: r.ok, data: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+}
+async function rpc(name: string, s: Session): Promise<{ status: number; data: unknown }> {
+  const r = await fetch(`${URL_}/rest/v1/rpc/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${s.access_token}` }, body: '{}' });
+  return { status: r.status, data: await r.json().catch(() => null) };
+}
+
+function loginView(note = ''): void {
+  const email = el('input', { type: 'email', placeholder: 'Admin email', autocomplete: 'email' }) as HTMLInputElement;
+  const msg = el('div', { class: 'msg' }, note);
+  const btn = el('button', {}, 'Send sign-in code');
+  const code = el('input', { inputmode: 'numeric', placeholder: '6-digit code', autocomplete: 'one-time-code', style: 'display:none' }) as HTMLInputElement;
+  const go = el('button', { style: 'display:none' }, 'Sign in');
+  btn.onclick = async (): Promise<void> => {
+    msg.className = 'msg'; msg.textContent = 'Sending…';
+    const r = await auth('otp', { email: email.value.trim(), create_user: false });
+    if (!r.ok) { msg.className = 'msg err'; msg.textContent = 'Could not send a code for that address.'; return; }
+    msg.textContent = 'Code sent (can take a minute; check Junk). Enter it below.';
+    code.style.display = go.style.display = '';
+    btn.textContent = 'Send a new code';
+  };
+  go.onclick = async (): Promise<void> => {
+    msg.className = 'msg'; msg.textContent = 'Checking…';
+    const r = await auth('verify', { type: 'email', email: email.value.trim(), token: code.value.trim() });
+    if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'That code did not work.'; return; }
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) });
+    void boot();
+  };
+  app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin'), email, btn, code, go, msg));
+}
+
+const num = (n: unknown): string => Number(n ?? 0).toLocaleString('en-GB');
+const mins = (m: unknown): string => { const x = Number(m ?? 0); return x >= 120 ? `${(x / 60).toFixed(1)} h` : `${x} min`; };
+const when = (iso: unknown): string => { const d = new Date(String(iso)); return isNaN(+d) ? '' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const ago = (iso: unknown): string => { const s = (Date.now() - +new Date(String(iso))) / 1000; return s < 90 ? 'now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+
+type Row = Record<string, unknown>;
+function table(cols: [string, string, boolean?][], rows: Row[], fmt: Record<string, (v: unknown, r: Row) => string> = {}): HTMLElement {
+  const t = el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(([, h, n]) => el('th', n ? { class: 'n' } : {}, h)))),
+    el('tbody', {}, ...rows.map((r) => el('tr', {}, ...cols.map(([k, , n]) => el('td', n ? { class: 'n' } : {}, (fmt[k] ?? String)(r[k], r) ?? ''))))));
+  return el('div', { class: 'scroll' }, t);
+}
+
+function dash(d: Row): void {
+  const t = d.totals as Row, days = d.days as Row[], games = d.games as Row[], players = d.players as Row[], recent = d.recent as Row[];
+  const tile = (v: string, l: string): HTMLElement => el('div', { class: 'tile' }, el('b', {}, v), el('span', {}, l));
+  const max = Math.max(1, ...days.map((x) => Number(x.players)));
+  const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.players} players, ${x.games} games, ${x.minutes} min`, style: `height:${(Number(x.players) / max) * 100}%` }, el('i', {}, String(x.day).slice(8))); return b; }));
+  const out = el('button', { class: 'ghost' }, 'Sign out'); out.onclick = (): void => { save(null); loginView(); };
+  const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
+  app.replaceChildren(
+    el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, ref, ' ', out)),
+    el('main', {},
+      el('div', { class: 'grid' }, tile(num(t.players), 'Players (devices)'), tile(num(t.active_24h), 'Active 24 h'), tile(num(t.active_7d), 'Active 7 days'), tile(num(t.new_7d), 'New this week'),
+        tile(num(t.sessions), 'Sessions'), tile(num(t.games), 'Games started'), tile(mins(t.minutes), 'Time played')),
+      el('h2', {}, 'Active players per day (14 days)'), bars,
+      el('h2', {}, 'Games'), table([['game', 'Game'], ['starts', 'Started', true], ['finished', 'Finished', true], ['players', 'Players', true], ['minutes', 'Time', true]], games, { minutes: mins }),
+      el('h2', {}, 'Players'), table([['name', 'Name'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['platform', 'Device'], ['version', 'Version'], ['first_seen', 'First seen']], players,
+        { name: (v) => String(v || 'Anonymous'), last_seen: (v) => ago(v), first_seen: (v) => when(v), minutes: mins }),
+      el('h2', {}, 'Recent activity'), table([['created_at', 'When'], ['name', 'Player'], ['kind', 'Event'], ['game', 'Game']], recent,
+        { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') })
+    ));
+}
+
+async function boot(): Promise<void> {
+  let s = load();
+  if (!s) return loginView();
+  let r = await rpc('bc_admin_overview', s);
+  if (r.status === 401) {
+    const t = await auth('token', { refresh_token: s.refresh_token }, '?grant_type=refresh_token');
+    if (t.ok && t.data.access_token) { s = { access_token: String(t.data.access_token), refresh_token: String(t.data.refresh_token) }; save(s); r = await rpc('bc_admin_overview', s); }
+  }
+  if (r.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
+  if (r.status !== 200) { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
+  dash(r.data as Row);
+}
+void boot();

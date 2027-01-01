@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.36
+- Admin dashboard at /admin.html (email-code sign-in, admin users only): players, last seen, sessions, games and minutes played, per-game stats, 14-day activity, recent events.
+- Anonymous usage tracking (random device id + chosen name + app opens, game starts/finishes, active minutes) stored in the belgica schema of the existing Supabase project; migration 0002.
+
 ## 0.9.35
 - Music: the Christmas tracks are removed; only the five new tracks play (shuffled, endless).
 
