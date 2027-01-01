@@ -126,11 +126,12 @@ const MP_GAMES = [
   { id: 'rush', name: 'UNO', detail: '2–4 players · first to 100', target: 100 },
   { id: 'cribbage', name: 'Cribbage', detail: '2–4 players · first to 121', target: 121 },
   { id: 'spades', name: 'Spades', detail: '4 players · first to 500', target: 500, seats: 4 },
+  { id: 'belote', name: 'Belote', detail: '4 players · first to 501', target: 501, seats: 4 },
   { id: 'canasta', name: 'Canasta', detail: '2 or 4 players · first to 5,000', target: 5000 },
   { id: 'president', name: 'President', detail: '3–7 players · 5 rounds', target: 5 }
 ];
 /** games that leave this lobby for their own table screen */
-const HANDOFF_ROUTE: Record<string, 'hearts' | 'rush' | 'canasta' | 'president' | 'cribbage' | 'spades'> = { hearts: 'hearts', rush: 'rush', canasta: 'canasta', president: 'president', cribbage: 'cribbage', spades: 'spades' };
+const HANDOFF_ROUTE: Record<string, 'hearts' | 'rush' | 'canasta' | 'president' | 'cribbage' | 'spades' | 'belote'> = { belote: 'belote', hearts: 'hearts', rush: 'rush', canasta: 'canasta', president: 'president', cribbage: 'cribbage', spades: 'spades' };
 
 export function hasSavedRummy(): boolean {
   try {

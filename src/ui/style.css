@@ -463,3 +463,18 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .istep b { display: block; font-size: 15px; }
 .istep small { color: #b7bfd6; font-size: 12.5px; }
 .inum { flex: none; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(#f1d68a, #c9a24c); color: #1a1405; font-weight: 700; display: grid; place-items: center; }
+
+/* Belote */
+.bidpanel.belote { top: 50%; }
+.bidgrid.two { grid-template-columns: 1fr 1fr; } .bidgrid.five { grid-template-columns: repeat(5, 1fr); }
+.bidgrid .btn.suit { font-size: 22px; line-height: 1; padding: 6px 0; } .bidgrid .btn.suit.red { color: #ff8d8d; }
+.btrump { position: absolute; right: 8px; top: 8px; left: auto; width: auto; height: auto; z-index: 15; display: none; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px 5px; border-radius: 14px; background: rgba(10, 16, 32, .82); border: 1.5px solid var(--gold); box-shadow: 0 0 16px rgba(230, 205, 138, .45); }
+.btrump.on { display: flex; animation: badgein .5s cubic-bezier(.2, 1.4, .4, 1); }
+.btrump b { font: 700 30px/1 var(--serif); color: var(--ivory); } .btrump b.red { color: #ff8d8d; }
+.btrump small { font: 600 10px var(--sans); color: var(--gold); max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card.trumpc .face { box-shadow: 0 0 0 1.5px rgba(230, 205, 138, .75), 0 0 10px rgba(230, 205, 138, .35); }
+.belotetoast { position: absolute; left: 50%; top: 22%; z-index: 30; transform: translate(-50%, 0) scale(.6); opacity: 0; pointer-events: none; padding: 8px 22px; border-radius: 999px; background: var(--gold-grad); color: #2a1d05; font: 800 22px var(--serif); letter-spacing: .5px; white-space: nowrap; box-shadow: 0 8px 26px rgba(0, 0, 0, .5); }
+.belotetoast.on { animation: toastpop 1.8s ease both; }
+@keyframes badgein { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toastpop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 25% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .belotetoast.on { animation: none; opacity: 1; transform: translate(-50%, 0); } .btrump.on { animation: none; } }

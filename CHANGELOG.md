@@ -11,6 +11,11 @@ Multiplayer reliability (Issue #1).
 - The table screen stays neutral ("Family table") until a game is chosen, and gameplay buttons are hidden while waiting.
 ## 0.12.0 (2027-01-01): Canasta, President, Cribbage, Spades, music button
 
+- **Belote** (classic, 4 players, partners, first to 501): turned-up card with two bidding rounds, Belote/Rebelote call-outs, trump badge, dedans and capot scoring, online for family tables. Rules: `docs/rules/belote.md` (please review the marked choices).
+- **Music after AirPods**: music now recovers when AirPods come out, Bluetooth changes, calls or Siri (iOS 'interrupted' audio state handled); the ♪ button restarts it if the phone stopped it.
+- President: cards slide in from the player's seat and the trick sweeps to the taker; discards slide to the pile (Canasta, Cribbage crib).
+- Admin: editable music playlist, chat button, Philstar label, collapsed sections; robots/crawlers are no longer counted as players.
+
 - Issue #4 batch B (preview): Cribbage (2-4 players) and Spades, with rules docs, engines, AI, solo and online. See docs/ISSUE-4-BATCH-B.md.
 - Music: the ♪ button in every game is now a music on/off switch, and music recovers after the phone pauses audio.
 - Fix (database, already live): admin overview query failed, so the admin page wrongly said "not an admin" (migration 0002b).

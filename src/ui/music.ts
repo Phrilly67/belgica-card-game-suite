@@ -1,6 +1,6 @@
 // Background music: a shuffled playlist per environment, crossfaded, routed through the "music" bus so the
 // volume slider works on iPhone (where <audio>.volume is read-only). Starts only after a user gesture.
-import { musicBus, unlockAudio } from './audio';
+import { audioRunning, musicBus, onAudioState, unlockAudio } from './audio';
 
 const FADE = 2.5; // seconds
 /** Tracks that play in every scene, mixed in with the scene's own music. */
@@ -46,18 +46,45 @@ class MusicPlayer {
       else this.kick();
     });
     // Watchdog: phones pause audio on calls, Siri, locking, Bluetooth changes, etc. Recover by ourselves when we can.
-    window.setInterval(() => this.kick(true), 4000);
+    window.setInterval(() => { this.kick(true); if (this.playing !== this.lastPlaying) { this.lastPlaying = this.playing; this.emit(); } }, 4000);
+    // Headphones out, Bluetooth switching, calls, Siri: the system pauses us and only tells us through these events
+    onAudioState(() => { if (audioRunning()) this.kick(true); else if (this.wanted && !this.muted) this.recover(); });
+    window.addEventListener('pageshow', () => this.kick());
+    window.addEventListener('focus', () => this.kick());
+    try { navigator.mediaDevices?.addEventListener('devicechange', () => this.recover()); } catch { /* not available */ }
+  }
+  private lastPlaying = false;
+  private recoverTimers: number[] = [];
+  /** Actually making sound right now? */
+  get playing(): boolean { return !!this.cur && !this.cur.el.paused && !this.cur.el.ended && audioRunning(); }
+
+  /** The system stopped the music (AirPods out, call…): keep trying, then start a fresh track if the old one is dead. */
+  recover(): void {
+    if (!this.wanted || this.muted) return;
+    this.recoverTimers.forEach((t) => window.clearTimeout(t)); this.recoverTimers = [];
+    [300, 1500, 4000, 9000].forEach((ms) => this.recoverTimers.push(window.setTimeout(() => {
+      if (!this.wanted || this.muted || document.hidden || this.playing) return;
+      unlockAudio();
+      const c = this.cur;
+      if (!c || c.el.error || c.el.ended) return this.next();
+      void c.el.play().then(() => { if (this.playing) this.emit(); }).catch(() => undefined);
+      this.recoverTimers.push(window.setTimeout(() => { if (this.wanted && !this.muted && !document.hidden && !this.playing && this.cur === c) this.next(); }, 900));
+    }, ms)));
   }
 
   /** Is music currently audible (wanted and not paused by the user)? */
-  get on(): boolean { return this.wanted && !this.muted; }
+  get on(): boolean { return this.wanted && !this.muted && (this.playing || !this.cur); }
   onChange(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private emit(): void { this.listeners.forEach((f) => f()); }
 
   /** The ♪ button: switch music off/on. Turning on also revives a stalled player. Must run from a tap. */
   toggle(): boolean {
-    if (this.on) { this.muted = true; this.cur?.el.pause(); this.emit(); return false; }
-    this.muted = false; this.wanted = true; unlockAudio(); this.cur?.el ? this.revive() : this.next(); this.emit();
+    if (this.wanted && !this.muted && this.playing) { this.muted = true; this.cur?.el.pause(); this.emit(); return false; }
+    // off, or stalled by the system (AirPods out…): start again, with a fresh track if the old one will not resume
+    this.muted = false; this.wanted = true; unlockAudio();
+    const c = this.cur;
+    if (!c) this.next(); else { this.revive(); window.setTimeout(() => { if (this.wanted && !this.muted && !this.playing && this.cur === c) this.next(); this.emit(); }, 700); }
+    this.emit();
     return true;
   }
 
@@ -94,7 +121,7 @@ class MusicPlayer {
     this.wanted = true;
     if (this.muted) return;
     if (!this.cur) this.next();
-    else this.kick();
+    else { this.kick(); if (!this.playing) this.recover(); }
     this.emit();
   }
 
@@ -114,6 +141,8 @@ class MusicPlayer {
     const old = this.cur;
     this.cur = { el, gain };
     el.addEventListener('ended', () => this.cur?.el === el && this.next());
+    el.addEventListener('pause', () => { if (this.cur?.el === el && !el.ended && this.wanted && !this.muted && !document.hidden) { this.emit(); this.recover(); } });
+    el.addEventListener('playing', () => { if (this.cur?.el === el) this.emit(); });
     el.addEventListener('error', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && this.next(), 1500); });
     el.addEventListener('stalled', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && el.paused && !this.muted && this.revive(), 3000); });
     el.addEventListener('timeupdate', () => {

@@ -120,6 +120,25 @@ describe('Spades and Cribbage online', () => {
     expect(new Set([...mine.hand, ...theirs.hand].map((c) => c.id)).size).toBe(26);
     c1.close(); host.close();
   });
+  it('Belote: host + 1 guest + 2 computers, each seat sees only its own five cards', async () => {
+    const { beloteAdapter } = await import('../games/belote/adapter');
+    const hub = new MemoryHub();
+    const hostId = newId(); const g1 = newId();
+    const seats: Seat[] = [
+      { kind: 'human', name: 'Host', clientId: hostId, token: 'th', connected: true },
+      { kind: 'human', name: 'Gast', clientId: g1, token: 't1', connected: true },
+      { kind: 'ai', name: 'A' }, { kind: 'ai', name: 'B' }
+    ];
+    const host = new GameHost(beloteAdapter('easy'), { room: 'bl', hostId, seats, channels: [hub.create()], look: null, target: 501 }, ['A', 'B']);
+    host.aiDelay = 0; host.begin();
+    const c1 = new GameClient<never, never>({ ch: hub.create(), room: 'bl', clientId: g1, seat: 1, token: 't1', hostId, look: null });
+    await tick(40);
+    const mine = host.viewForSeat(0)!, theirs = (c1 as unknown as { view: { hand: { id: string }[]; seat: number } }).view;
+    expect(theirs.seat).toBe(1);
+    expect(new Set([...mine.hand, ...theirs.hand].map((c) => c.id)).size).toBe(mine.hand.length + theirs.hand.length);
+    expect(JSON.stringify(theirs)).not.toContain('stock');
+    c1.close(); host.close();
+  });
   it('Cribbage: views hide the opponents cards for 2, 3 and 4 players', async () => {
     const { cribbageAdapter } = await import('../games/cribbage/adapter');
     for (const n of [2, 3, 4] as const) {

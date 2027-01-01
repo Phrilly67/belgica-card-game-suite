@@ -12,6 +12,7 @@ function ensure(): AudioContext | null {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
   ctx = new AC();
+  ctx.addEventListener('statechange', () => stateListeners.forEach((f) => f()));
   const mk = () => {
     const g = ctx!.createGain();
     g.connect(ctx!.destination);
@@ -43,8 +44,13 @@ export function musicBus(): GainNode | null {
 
 export function unlockAudio(): void {
   const c = ensure();
-  if (c && c.state === 'suspended') void c.resume();
+  // 'interrupted' is iOS's state after AirPods come out, a call or Siri: it must be resumed just like 'suspended'
+  if (c && c.state !== 'running') void c.resume().catch(() => undefined);
 }
+const stateListeners = new Set<() => void>();
+/** Called when the audio system changes state (running / suspended / interrupted). */
+export function onAudioState(fn: () => void): void { stateListeners.add(fn); ensure(); }
+export const audioRunning = (): boolean => ctx?.state === 'running';
 
 function burst(opts: { freq: number; q: number; dur: number; gain: number; type?: BiquadFilterType; delay?: number }): void {
   const c = ensure();

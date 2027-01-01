@@ -5,6 +5,7 @@ import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music, refreshPlaylist } from './ui/music';
 import { mountCribbage, mountCribbageSetup, CribbageParams } from './ui/cribbage';
 import { mountSpades, mountSpadesSetup, SpadesParams } from './ui/spades';
+import { mountBelote, mountBeloteSetup, BeloteParams } from './ui/belote';
 import { mountCanasta, mountCanastaSetup, CanastaParams } from './ui/canasta';
 import { mountPresident, mountPresidentSetup, PresidentParams } from './ui/president';
 import { startTelemetry, trackRoute } from './core/telemetry';
@@ -85,6 +86,8 @@ const nav: Nav = {
       case 'cribbage': s = mountCribbage(nav, params as CribbageParams); break;
       case 'spades-setup': s = mountSpadesSetup(nav); break;
       case 'spades': s = mountSpades(nav, params as SpadesParams); break;
+      case 'belote-setup': s = mountBeloteSetup(nav); break;
+      case 'belote': s = mountBelote(nav, params as BeloteParams); break;
       case 'canasta-setup': s = mountCanastaSetup(nav); break;
       case 'canasta': s = mountCanasta(nav, params as CanastaParams); break;
       case 'president-setup': s = mountPresidentSetup(nav); break;

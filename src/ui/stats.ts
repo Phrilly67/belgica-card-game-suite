@@ -12,6 +12,7 @@ export interface Stats {
   rush?: { rounds: number; roundsWon: number; matchesWon: number };
   cribbage?: { matches: number; matchesWon: number };
   spades?: { deals: number; dealsWon: number; matchesWon: number };
+  belote?: { deals: number; dealsWon: number; matchesWon: number };
   president?: { rounds: number; firsts: number; matchesWon: number };
   canasta?: { hands: number; handsWon: number; matchesWon: number };
 }
