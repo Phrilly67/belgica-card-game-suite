@@ -1,4 +1,5 @@
 // Belgica Cards admin dashboard (admin.html). Sign in with an emailed code (Supabase Auth); only users listed in belgica.admins can read data.
+import { makeCollapsible } from './collapse';
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string;
 const KEY = import.meta.env.VITE_SUPABASE_KEY as string;
 const SKEY = 'bc.admin.session.v1';
@@ -94,7 +95,8 @@ async function boot(): Promise<void> {
     if (t.ok && t.data.access_token) { s = { access_token: String(t.data.access_token), refresh_token: String(t.data.refresh_token) }; save(s); r = await rpc('bc_admin_overview', s); }
   }
   if (r.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
-  if (r.status !== 200) { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
-  dash(r.data as Row);
+  if (r.status === 403 || r.status === 404) { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
+  if (r.status !== 200) return loginView(`The server could not load the data (error ${r.status}). Try again in a minute.`);
+  dash(r.data as Row); makeCollapsible(app);
 }
 void boot();

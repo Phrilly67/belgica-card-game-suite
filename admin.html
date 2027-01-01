@@ -37,6 +37,11 @@
   button.ghost { background:none; color:var(--gold); border:1px solid var(--line); padding:8px 12px; }
   .login { max-width:360px; margin:12vh auto 0; display:grid; gap:12px; padding:0 18px; text-align:center; }
   .msg { color:var(--mut); font-size:13px; min-height:18px; }
+  details.fold > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:8px; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary::before { content:"▾"; color:var(--gold); font-size:14px; margin-top:14px; }
+  details.fold:not([open]) > summary::before { content:"▸"; }
+  details.fold > summary h2 { margin:18px 0 8px; }
   .err { color:#ff8e8e; }
 </style>
 </head>
