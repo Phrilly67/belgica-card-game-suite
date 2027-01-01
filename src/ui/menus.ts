@@ -8,6 +8,7 @@ import { Nav } from './nav';
 import { hasSavedGin } from './gin';
 import { hasSavedSol } from './solitaire';
 import { hasSavedHearts } from './hearts';
+import { hasSavedPresident } from './president';
 import { hasSavedTrumps } from './trumps';
 import { RULES } from './rules';
 import { hasSavedBridge } from './bridge';
@@ -152,6 +153,7 @@ export function mountGames(nav: Nav): Screen {
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
         live('Shithead', hasSavedShithead() ? 'Your game is waiting.' : 'Three cards down, three up, three in hand. Get rid of them all — the last one left is the Shithead. 2–4 players.', hasSavedShithead() ? 'Continue' : 'Play', () => nav.go('shithead', { resume: hasSavedShithead() }), 'shithead'),
+        live('President', hasSavedPresident() ? 'Your match is waiting.' : 'Climb from Jester to President: get rid of your cards first. 3 to 7 players.', hasSavedPresident() ? 'Continue' : 'Play', () => hasSavedPresident() ? nav.go('president', { resume: true }) : nav.go('president-setup'), 'president'),
         live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own suit-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),

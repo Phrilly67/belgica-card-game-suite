@@ -3,6 +3,7 @@ import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
+import { mountPresident, mountPresidentSetup, PresidentParams } from './ui/president';
 import { startTelemetry, trackRoute } from './core/telemetry';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
@@ -73,6 +74,8 @@ const nav: Nav = {
       case 'rush': s = mountRush(nav, params as RushParams); break;
       case 'shithead': s = mountShithead(nav, params as ShitheadParams); break;
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;
+      case 'president-setup': s = mountPresidentSetup(nav); break;
+      case 'president': s = mountPresident(nav, params as PresidentParams); break;
       case 'decks': s = mountDecks(nav); break;
       case 'settings': s = mountSettings(nav); break;
       case 'join': s = mountJoin(nav, String(params.code ?? ''), String(params.error ?? '')); break;

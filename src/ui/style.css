@@ -415,3 +415,12 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .card.pulse .back { box-shadow: 0 0 0 2.5px var(--gold), 0 0 14px rgba(255, 215, 120, .7); animation: pulsegold 1.2s ease-in-out infinite; }
 @keyframes pulsegold { 50% { box-shadow: 0 0 0 2.5px var(--gold), 0 0 24px rgba(255, 215, 120, 1); } }
 @media (prefers-reduced-motion: reduce) { .card.pulse .back { animation: none; } }
+
+/* President / Canasta chips */
+.popps { display: flex; justify-content: center; gap: 6px; padding: 2px 6px 0; flex-wrap: wrap; }
+.popp { min-width: 74px; max-width: 110px; padding: 5px 8px; border-radius: 12px; background: rgba(10, 16, 32, .72); border: 1.5px solid rgba(230, 205, 138, .25); text-align: center; transition: border-color .25s, box-shadow .25s, opacity .25s; }
+.popp.turn { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 205, 138, .55); }
+.popp.done { opacity: .6; }
+.popp b { display: block; font: 700 12px var(--serif); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.popp span { display: block; font: 600 11px var(--sans); color: rgba(247, 240, 221, .85); }
+.popp i { display: block; font: italic 600 10px var(--serif); color: rgba(230, 205, 138, .8); }
