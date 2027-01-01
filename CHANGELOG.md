@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.38
+- Admin Home Screen icon is now the Belgica Cards icon with an ADMIN band across the bottom.
+
 ## 0.9.37
 - Admin dashboard has its own Home Screen icon (emerald and gold shield), name "Cards Admin" and manifest; the admin page is never cached by the service worker.
 
