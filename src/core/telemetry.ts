@@ -1,6 +1,7 @@
 // Anonymous usage tracking for the admin dashboard: a random device id + the chosen player name + simple events
 // (app opened, game started / finished, active minutes). Nothing else leaves the device. Fire-and-forget; never blocks play.
 import { settings } from '../ui/settings';
+import { analyticsOn, routeChanged, resultRecorded, startAnalytics } from './analytics';
 
 declare const __APP_VERSION__: string;
 type Ev = { kind: 'open' | 'game_start' | 'game_end' | 'active'; game?: string; secs?: number; result?: string };
@@ -47,14 +48,17 @@ function tick(): void {
 export function track(kind: Ev['kind'], game?: string, result?: string): void { queue.push({ kind, game, result }); flush(); }
 /** Called on every screen change. */
 export function trackRoute(route: string): void {
+  if (analyticsOn()) { routeChanged(route, settings().deck); return; }
   if (GAMES.has(route) && route !== activeGame) { activeGame = route; gameStartedAt = Date.now(); track('game_start', route); }
   else if (!GAMES.has(route)) activeGame = '';
 }
 /** Called when a game records a result (stats). Ignored right after a start (Klondike/solitaire count the start there too). */
 export function trackResult(): void {
+  if (analyticsOn()) { resultRecorded(); return; }
   if (activeGame && Date.now() - gameStartedAt > 5000) track('game_end', activeGame);
 }
 export function startTelemetry(): void {
+  if (analyticsOn()) { startAnalytics(); return; }
   track('open');
   window.setInterval(() => { tick(); flush(); }, 60000);
   document.addEventListener('visibilitychange', () => { tick(); if (document.hidden) flush(); else lastTick = Date.now(); });

@@ -31,6 +31,8 @@ interface Item { inv: Invite; state: InviteState; tries: number; nextAt: number 
 export class InviteBook {
   private items = new Map<string, Item>();
   private subs = new Set<() => void>();
+  /** observer for analytics: called once per state change, never with names or codes */
+  onEvent?: (s: 'sent' | InviteState, inv: Invite) => void;
   constructor(private transmit: (kind: 'invite' | 'invite-cancel', inv: Invite) => void, private now: () => number = Date.now) {}
 
   onChange(fn: () => void): () => void { this.subs.add(fn); return () => this.subs.delete(fn); }
@@ -42,6 +44,7 @@ export class InviteBook {
     const inv: Invite = { id: newId(12), to, from, fromId, room, game, session, expires: this.now() + INVITE_TTL_MS };
     this.items.set(inv.id, { inv, state: 'sending', tries: 1, nextAt: this.now() + INVITE_RETRY_MS });
     this.transmit('invite', inv);
+    this.onEvent?.('sent', inv);
     this.emit();
     return inv;
   }
@@ -51,20 +54,21 @@ export class InviteBook {
     let dirty = false;
     for (const it of this.items.values()) {
       if (isFinal(it.state)) continue;
-      if (t >= it.inv.expires) { it.state = 'expired'; dirty = true; continue; }
+      if (t >= it.inv.expires) { it.state = 'expired'; dirty = true; this.onEvent?.('expired', it.inv); continue; }
       if (it.state !== 'sending' || t < it.nextAt) continue;
-      if (it.tries >= INVITE_MAX_TRIES) { it.state = 'failed'; dirty = true; continue; }
+      if (it.tries >= INVITE_MAX_TRIES) { it.state = 'failed'; dirty = true; this.onEvent?.('failed', it.inv); continue; }
       it.tries++; it.nextAt = t + INVITE_RETRY_MS;
       this.transmit('invite', it.inv);
     }
     if (dirty) this.emit();
   }
   hasPending(): boolean { return [...this.items.values()].some((i) => i.state === 'sending'); }
-  ack(id: string): void { const it = this.items.get(id); if (it && it.state === 'sending') { it.state = 'delivered'; this.emit(); } }
+  ack(id: string): void { const it = this.items.get(id); if (it && it.state === 'sending') { it.state = 'delivered'; this.onEvent?.('delivered', it.inv); this.emit(); } }
   reply(id: string, accepted: boolean): void {
     const it = this.items.get(id);
     if (!it || isFinal(it.state) && it.state !== 'failed') return; // a late reply still proves delivery of a "failed" one
     it.state = accepted ? 'accepted' : 'declined';
+    this.onEvent?.(it.state, it.inv);
     this.emit();
   }
   /** the table closed or started: nobody can use these invitations any more */

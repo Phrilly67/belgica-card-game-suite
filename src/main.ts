@@ -4,6 +4,7 @@ import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
 import { startTelemetry, trackRoute } from './core/telemetry';
+import { ev } from './core/analytics';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
 import { GinParams, mountGin } from './ui/gin';
@@ -101,13 +102,18 @@ void (async () => {
     const v = validateRoomCode(linkCode);
     nav.go('join', v.ok ? { code: v.code } : { code: '', error: `The link's table code is not valid. ${v.reason}` });
   } else nav.go('home');
+  // invitation lifecycle -> analytics (ids and outcomes only: no names, no table codes)
+  presence.book.onEvent = (st, inv): void => {
+    const kind = ({ sent: 'invite_sent', delivered: 'invite_delivered', accepted: 'invite_accepted', declined: 'invite_declined', failed: 'invite_failed', expired: 'invite_expired' } as Record<string, Parameters<typeof ev>[0]>)[st];
+    if (kind) ev(kind, { invite: inv.id, table: inv.session, game: inv.game, category: st === 'failed' ? 'no_ack' : st === 'expired' ? 'no_reply' : undefined });
+  };
   presence.onInvite((i) => {
     document.querySelector('.invite-pop')?.remove();
     sfx.deal();
     const busy = !MENU_ROUTES.includes(route); // never pull someone out of a game without asking
     const me = (): string => settings().playerName.trim() || 'Guest';
     const answer = (accepted: boolean): void => presence.reply(i, accepted);
-    const join = (): void => { pop.remove(); answer(true); nav.go('rummy', { mode: 'remote', room: i.room, name: me() }); };
+    const join = (): void => { pop.remove(); answer(true); nav.go('rummy', { mode: 'remote', room: i.room, name: me(), inviteId: i.id, inviteSession: i.session }); };
     const decline = (): void => { pop.remove(); answer(false); };
     const pop = h('div', { class: 'overlay invite-pop', 'data-invite': i.id, style: 'z-index:9000' }, h('div', { class: 'panel' },
       h('div', { class: 'eyebrow' }, 'Invitation'),

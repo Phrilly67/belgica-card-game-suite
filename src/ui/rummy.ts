@@ -1,5 +1,6 @@
 // Rummy table UI. Talks to a Controller, so the same screen serves a hosted table (you + AI/family)
 // and a remote seat. It only ever renders the RummyView it is given: it cannot see other hands.
+import { ev, setMode, shareLink, shareResult } from '../core/analytics';
 import { Card, SUITS } from '../core/cards';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { RummyAction, RummyView, canLayOff, classify, layOffOrder } from '../games/rummy/engine';
@@ -112,6 +113,9 @@ export interface RummyParams {
   resume?: boolean;
   room?: string;
   name?: string;
+  /** set when the guest arrived through an in-app invitation (analytics only) */
+  inviteId?: string;
+  inviteSession?: string;
 }
 
 /** games that can be played online with family (more are added as they get multiplayer) */
@@ -153,7 +157,11 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     relays.push(...(link.relay ? [link.relay] : []));
     let token: string | undefined;
     try { token = localStorage.getItem(`bc.seat.${room}`) ?? undefined; } catch { /* ignore */ }
+    let wasSeated = false, wasAway = false;
     client.onChange(() => {
+      setMode('online');
+      if (client.status === 'seated' && !wasSeated) { wasSeated = true; ev('join_confirmed', { invite: params.inviteId, table: params.inviteSession, game: 'rummy' }); }
+      if (client.status === 'reconnecting' && !wasAway) { wasAway = true; ev('reconnect', { table: params.inviteSession }); } else if (client.status === 'seated') wasAway = false;
       const lk = client.look; // the host's deck, card back and scene
       if (lk && listDecks().some((d) => d.id === lk.deck)) { preloadDeck(lk.deck); setLookOverride(lk); }
       // only a seat the host confirmed is worth remembering; credentials of a seat that is gone are forgotten
@@ -179,6 +187,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     const host = new TableHost(room, n, params.target ?? snap?.target ?? 100, snap);
     host.look = ownLook();
     host.needsGame = !!params.share && !snap; // family tables: the host chooses the game first
+    if (params.share && !snap) { setMode('online'); ev('table_created', { table: presence.tableKey() }); }
     hostRef = host;
     host.aiDelay = settings().lowPower ? 450 : settings().reduceMotion ? 500 : 900;
     if (!snap) {
@@ -615,18 +624,20 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
   const inviteNote = h('p', { class: 'note' });
   const invitedIds = new Set<string>(params.invite ?? []);
   const friendsBox = ctl.isHost && onlineAvailable() ? friendsPanel(nav, { room: () => (params.share ? room : undefined), onInvite: (id) => invitedIds.add(id), seatedNames: () => (ctl.lobby()?.seats ?? []).filter((s) => s.kind === 'human').map((s) => s.name) }) : null;
-  async function copyInvite(link: string, code: string, lead = ''): Promise<void> {
-    try { await navigator.clipboard.writeText(`Join my Belgica Cards table — code ${code}\n${link}`); inviteNote.textContent = `${lead}Link and code copied: paste them into WhatsApp, Messages or email.`; }
-    catch { inviteNote.textContent = `${lead}Copy this link: ${link}  (or tell them the code: ${code})`; }
+  async function copyInvite(link: string, code: string, lead = '', ref = shareLink(link, 'copy').ref): Promise<void> {
+    link = link.includes('ref=') ? link : `${link}&ref=${ref}`;
+    try { await navigator.clipboard.writeText(`Join my Belgica Cards table — code ${code}\n${link}`); shareResult(ref, 'ok', 'copy'); inviteNote.textContent = `${lead}Link and code copied: paste them into WhatsApp, Messages or email.`; }
+    catch { shareResult(ref, 'error', 'copy'); inviteNote.textContent = `${lead}Copy this link: ${link}  (or tell them the code: ${code})`; }
   }
   /** Native sharing can only confirm that the share sheet was used; it cannot know whether anyone opened the link. */
   async function invite(link: string, code: string): Promise<void> {
     const text = `Join my Belgica Cards table — code ${code}`;
     if (navigator.share) {
-      try { await navigator.share({ title: 'Belgica Cards', text, url: link }); inviteNote.textContent = 'Shared. Whether they open it, I cannot tell from here: watch the list for them to appear.'; return; }
+      const sh = shareLink(link, 'native'); link = sh.url;
+      try { await navigator.share({ title: 'Belgica Cards', text, url: link }); shareResult(sh.ref, 'ok'); inviteNote.textContent = 'Shared. Whether they open it, I cannot tell from here: watch the list for them to appear.'; return; }
       catch (e) {
-        if ((e as Error)?.name === 'AbortError') { inviteNote.textContent = 'Sharing was cancelled.'; return; }
-        await copyInvite(link, code, 'Sharing did not work here. '); return;
+        if ((e as Error)?.name === 'AbortError') { shareResult(sh.ref, 'cancel'); inviteNote.textContent = 'Sharing was cancelled.'; return; }
+        shareResult(sh.ref, 'error'); await copyInvite(link, code, 'Sharing did not work here. ', sh.ref); return;
       }
     }
     await copyInvite(link, code);
@@ -664,6 +675,7 @@ export function mountRummy(nav: Nav, params: RummyParams = {}): Screen {
     }
     if (hostRef && !hostRef.startCheck().ok) return;
     presence.hosting(undefined);
+    ev('table_started', { table: presence.tableKey(), n: ctl.lobby()?.seats.filter((x) => x.kind === 'human').length });
     ctl.start();
   }
 

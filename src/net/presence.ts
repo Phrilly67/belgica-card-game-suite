@@ -42,6 +42,8 @@ class Presence {
     if (!this.ch || !this.ready) return; // not sent: the invitation stays "sending" until an acknowledgement proves otherwise
     void this.ch.send({ type: 'broadcast', event, payload }).catch(() => undefined);
   }
+  /** the opaque id that ties this host's invitations to the table it later starts (analytics; not a table code) */
+  tableKey(): string { return this.session; }
   /** called when someone invites *you* to their table */
   onInvite(fn: (i: Invite) => void): () => void { this.inviteFns.add(fn); return () => this.inviteFns.delete(fn); }
   /** called when an invitation you were shown is withdrawn (the table closed or started) */

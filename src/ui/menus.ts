@@ -1,4 +1,5 @@
 // Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
+import { shareLink, shareResult } from '../core/analytics';
 import { AI_NAME_MAX, DEFAULT_AI_NAMES, aiName, setAiName } from '../core/ainames';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { backUrl, faceUrl, getDeck, listPickableDecks, preloadDeck } from '../decks/registry';
@@ -40,11 +41,12 @@ const fan = (deck: string): HTMLElement =>
 
 /** Invite someone to the app itself (not a table): share sheet, else copy the link. */
 async function inviteFriends(note: HTMLElement): Promise<void> {
-  const url = `${location.origin}${location.pathname}`;
+  const share = shareLink(`${location.origin}${location.pathname}`, ('share' in navigator) ? 'native' : 'copy');
+  const url = share.url;
   const text = 'Come and play cards with me on Belgica Cards — Klondike, Rummy, Hearts, Bridge and more.';
-  try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url }); return; } } catch { return; }
-  try { await navigator.clipboard.writeText(`${text}\n${url}`); note.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
-  catch { note.textContent = `Send them this link: ${url}`; }
+  try { if (navigator.share) { await navigator.share({ title: 'Belgica Cards', text, url }); shareResult(share.ref, 'ok'); return; } } catch (e) { shareResult(share.ref, (e as Error)?.name === 'AbortError' ? 'cancel' : 'error'); return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); shareResult(share.ref, 'ok', 'copy'); note.textContent = 'Invite copied — paste it into WhatsApp, Messages or email.'; }
+  catch { shareResult(share.ref, 'error', 'copy'); note.textContent = `Send them this link: ${url}`; }
 }
 
 export function mountHome(nav: Nav): Screen {
