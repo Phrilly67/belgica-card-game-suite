@@ -96,7 +96,7 @@ function dash(d: Row): void {
         { name: (v) => String(v || 'Anonymous'), last_seen: (v) => ago(v), first_seen: (v) => when(v), minutes: mins }),
       el('h2', {}, 'Recent activity'), table([['created_at', 'When'], ['name', 'Player'], ['kind', 'Event'], ['game', 'Game']], recent,
         { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') }),
-      el('h2', {}, 'My activity (Phil star, not counted above)'),
+      el('h2', {}, 'My activity (Philstar, not counted above)'),
       owner.devices.length ? table([['platform', 'Device'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['version', 'Version']], owner.devices, { last_seen: (v) => ago(v), minutes: mins }) : el('p', { class: 'msg' }, 'No activity from your own devices yet.'),
       table([['created_at', 'When'], ['platform', 'Device'], ['kind', 'Event'], ['game', 'Game']], owner.recent, { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') })
     ));

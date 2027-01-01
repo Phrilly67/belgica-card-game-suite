@@ -93,7 +93,7 @@ async function boot(): Promise<void> {
   if (ov.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
   if (ov.status === 403 || (ov.data as Row | null)?.code === '42501') { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
   if (ov.status !== 200) return loginView(`The server could not load the data (error ${ov.status}). Try again in a minute.`);
-  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } dash(ov.data as Row, (pl.status === 200 ? pl.data : []) as Row[], from, to); makeCollapsible(app, "bc.admin2.fold");
+  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } dash(ov.data as Row, (pl.status === 200 ? pl.data : []) as Row[], from, to); makeCollapsible(app, "bc.admin2.fold2");
 }
 
 function dash(d: Row, players: Row[], from: Date, to: Date): void {
