@@ -49,7 +49,7 @@ export function mountPresidentSetup(nav: Nav): Screen {
 export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
   const root = h('section', { class: 'screen' }); const env = new Environment(root, true); const jester = new Jester(root);
   const saved = params.resume ? readSaved() : null;
-  const n = params.online?.n ?? saved?.state.n ?? params.n ?? 5;
+  const n = params.online?.host ? params.online.host.seats.length : saved?.state.n ?? params.n ?? 5;
   const level = params.online?.level ?? saved?.level ?? params.level ?? 'medium';
   const ctl = openSeated(presidentAdapter(n, level), { online: params.online, resume: !!saved, target: saved?.target ?? params.rounds ?? 5, saveKey: SAVE, extra: { level } });
 

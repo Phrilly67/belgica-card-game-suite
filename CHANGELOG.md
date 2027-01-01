@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 (preview, Issue #4 batch A: Canasta + President; not released)
+- New: President (3-7 players, Easy/Medium/Hard computer players, exchange of cards between rounds, titles, 3/5/10 rounds) and Canasta (4 players in partnerships or the 2-player variant, first to 5,000).
+- Both play solo and online through the family lobby (host-authoritative, private views per seat, rejoin). The lobby grows to 7 seats for President and back to 4 for other games; with computer players on, President plays with at least 5 seats.
+- Rules documents: docs/rules/president.md, docs/rules/canasta.md. Engines, AI and tests: src/games/president, src/games/canasta; online tests in src/net/seated-online.test.ts.
+
 ## 0.9.39
 - Admin: activity reported per player name; devices using the name "Phil star" are left out of all totals and shown in their own "My activity" section.
 

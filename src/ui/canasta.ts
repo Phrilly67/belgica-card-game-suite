@@ -60,7 +60,7 @@ export function mountCanastaSetup(nav: Nav): Screen {
 export function mountCanasta(nav: Nav, params: CanastaParams = {}): Screen {
   const root = h('section', { class: 'screen' }); const env = new Environment(root, true); const jester = new Jester(root);
   const saved = params.resume ? readSaved() : null;
-  const n = params.online?.n ?? saved?.state.n ?? params.n ?? 4;
+  const n = (params.online?.host ? (params.online.host.seats.length === 2 ? 2 : 4) : saved?.state.n ?? params.n ?? 4) as 2 | 4;
   const level = params.online?.level ?? saved?.level ?? params.level ?? 'medium';
   const ctl = openSeated(canastaAdapter(n, level), { online: params.online, resume: !!saved, target: TARGET, saveKey: SAVE, extra: { level } });
 
