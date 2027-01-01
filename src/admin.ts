@@ -84,7 +84,7 @@ function dash(d: Row): void {
   };
   const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { ref.textContent = 'Refreshing…'; ref.setAttribute('disabled', ''); void boot(); };
   app.replaceChildren(
-    el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, setpw, ' ', ref, ' ', out)),
+    el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, el('a', { href: 'https://claude.ai/share/e4854039-3333-47a5-8c26-ce3280a08a70', target: '_blank', rel: 'noopener', class: 'ghost' }, 'Chat ↗'), ' ', setpw, ' ', ref, ' ', out)),
     el('main', {},
       el('div', { class: 'grid' }, tile(num(t.players), 'Players (devices)'), tile(num(t.active_24h), 'Active 24 h'), tile(num(t.active_7d), 'Active 7 days'), tile(num(t.new_7d), 'New this week'),
         tile(num(t.sessions), 'Sessions'), tile(num(t.games), 'Games started'), tile(mins(t.minutes), 'Time played')),

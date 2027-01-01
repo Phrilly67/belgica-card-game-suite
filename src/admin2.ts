@@ -122,7 +122,7 @@ function dash(d: Row, players: Row[], from: Date, to: Date): void {
   const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.installations} devices, ${x.games} games, ${d1(x.minutes)} min`, style: `height:${(Number(x.installations) / max) * 100}%` }); if (days.length <= 16) b.append(el('i', {}, String(x.day).slice(8))); return b; }));
   const kv = (o: Row): string => Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(', ') || '–';
   app.replaceChildren(
-    el('header', {}, el('h1', {}, 'Belgica Cards · Admin v2'), el('div', {}, setpw, ' ', ref, ' ', out)),
+    el('header', {}, el('h1', {}, 'Belgica Cards · Admin v2'), el('div', {}, el('a', { href: 'https://claude.ai/share/e4854039-3333-47a5-8c26-ce3280a08a70', target: '_blank', rel: 'noopener', class: 'ghost' }, 'Chat ↗'), ' ', setpw, ' ', ref, ' ', out)),
     el('main', {},
       el('div', { class: 'bar-row' }, sel, env, csvEv, csvPl, el('span', { class: 'msg' }, `${NS} · ${when(from)} – ${when(to)} · ${num(t.currently_active)} online now`)),
       el('div', { class: 'grid' }, tile(num(t.installations), 'Devices active'), tile(num(t.new_installations), 'New devices'), tile(num(t.returning), 'Returning'),
