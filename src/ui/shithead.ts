@@ -9,7 +9,7 @@ import { Screen, h } from './dom';
 import { Environment } from './env';
 import { Jester, celebrate } from './fx';
 import { ruleBox } from './rulebox';
-import { clearEnded, exitButton, gameTitle, isEnded, rulesButton } from './exit';
+import { clearEnded, exitButton, gameTitle, isEnded, musicButton, rulesButton } from './exit';
 import { Nav } from './nav';
 import { settings } from './settings';
 import { SpriteLayer } from './sprites';
@@ -38,7 +38,7 @@ export function mountShithead(nav: Nav, params: ShitheadParams = {}): Screen {
   const playBtn = h('button', { class: 'btn primary', onclick: () => commit() }, 'Play');
   const pickBtn = h('button', { class: 'btn', onclick: () => pickUp() }, 'Pick up pile');
   root.append(
-    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Shithead'), h('div', { class: 'stats' }, info)), rulesButton('shithead'), exitButton(nav, SAVE)),
+    h('div', { class: 'topbar' }, h('button', { class: 'btn icon', 'aria-label': 'Back', onclick: () => nav.go('games') }, '←'), h('div', { class: 'grow' }, gameTitle('Shithead'), h('div', { class: 'stats' }, info)), musicButton(), rulesButton('shithead'), exitButton(nav, SAVE)),
     oppEl, banner, board, h('div', { class: 'toolbar' }, pickBtn, playBtn));
 
   let L = { cw: 56, ch: 78, m: 8, W: 360, H: 500 };

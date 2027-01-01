@@ -9,6 +9,23 @@ Multiplayer reliability (Issue #1).
 - Invitations have an id, recipient, table session and expiry; retries reuse the id; the recipient acknowledges, accepts or declines; the host sees Sending / Delivered / Accepted / Declined / Could not reach / Expired and Joined only from the roster. Closing or starting the table cancels open invitations. An invitation never pulls someone out of a game without asking.
 - Join links: the pending room survives onboarding, the name fills in after registration, codes are normalised and validated (exactly 4 characters from the code alphabet, never truncated). Clearer wording: "Share Belgica Cards" (the app) vs "Invite to this table"; table code vs family code.
 - The table screen stays neutral ("Family table") until a game is chosen, and gameplay buttons are hidden while waiting.
+## 0.12.0 (2027-01-01): Canasta, President, Cribbage, Spades, music button
+
+- Issue #4 batch B (preview): Cribbage (2-4 players) and Spades, with rules docs, engines, AI, solo and online. See docs/ISSUE-4-BATCH-B.md.
+- Music: the ♪ button in every game is now a music on/off switch, and music recovers after the phone pauses audio.
+- Fix (database, already live): admin overview query failed, so the admin page wrongly said "not an admin" (migration 0002b).
+- New: President (3-7 players, Easy/Medium/Hard computer players, exchange of cards between rounds, titles, 3/5/10 rounds) and Canasta (4 players in partnerships or the 2-player variant, first to 5,000).
+- Both play solo and online through the family lobby (host-authoritative, private views per seat, rejoin). The lobby grows to 7 seats for President and back to 4 for other games; with computer players on, President plays with at least 5 seats.
+- Rules documents: docs/rules/president.md, docs/rules/canasta.md. Engines, AI and tests: src/games/president, src/games/canasta; online tests in src/net/seated-online.test.ts.
+
+## 0.9.39
+- Admin: activity reported per player name; devices using the name "Phil star" are left out of all totals and shown in their own "My activity" section.
+
+## 0.9.38
+- Admin Home Screen icon is now the Belgica Cards icon with an ADMIN band across the bottom.
+
+## 0.9.37
+- Admin dashboard has its own Home Screen icon (emerald and gold shield), name "Cards Admin" and manifest; the admin page is never cached by the service worker.
 
 ## 0.9.36
 - Admin dashboard at /admin.html (email-code sign-in, admin users only): players, last seen, sessions, games and minutes played, per-game stats, 14-day activity, recent events.
@@ -64,6 +81,16 @@ Multiplayer reliability (Issue #1).
 
 ## 0.9.21
 - Rummy: add cards to melds already on the table more easily — select one or several cards and tap a meld (it glows when they fit); tapping a meld that doesn't fit now explains why.
+
+## 0.10.0 (preview, not released)
+Multiplayer reliability (Issue #1).
+- A guest is "joined" only after the current host confirmed a seat for that attempt. Join states: joining, waiting for host, joined, reconnecting, refused (full / already started), timed out (Retry, Edit code, Leave), table closed.
+- Explicit Leave is authenticated and idempotent and frees the seat at once. Phones that vanish are marked reconnecting after 12 s and (in the lobby) released after 45 s. Returning players reclaim their seat with their token (replaced on every reclaim, so older sessions stop working). Nobody is seated by name alone; a fresh session at a full table asks the host, who can let them in, refuse, or remove a stale seat.
+- The host enforces start rules for every start and every hand-off: Only us needs connected people within the game's real limits (Hearts 4, Rummy/UNO 2 to 4); reconnecting players are not counted. Starting with computers warns about invitees who have not joined.
+- Host closing the table tells the guests ("Table closed"); silence from the host shows "Reconnecting…".
+- Invitations have an id, recipient, table session and expiry; retries reuse the id; the recipient acknowledges, accepts or declines; the host sees Sending / Delivered / Accepted / Declined / Could not reach / Expired and Joined only from the roster. Closing or starting the table cancels open invitations. An invitation never pulls someone out of a game without asking.
+- Join links: the pending room survives onboarding, the name fills in after registration, codes are normalised and validated (exactly 4 characters from the code alphabet, never truncated). Clearer wording: "Share Belgica Cards" (the app) vs "Invite to this table"; table code vs family code.
+- The table screen stays neutral ("Family table") until a game is chosen, and gameplay buttons are hidden while waiting.
 
 ## 0.9.20
 - Removed the Christmas Gold deck (wrong deck). The High-Visibility Christmas deck you sent is already installed as "Belgica Christmas High-Visibility" (identical card for card).
