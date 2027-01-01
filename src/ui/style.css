@@ -478,3 +478,15 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 @keyframes badgein { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes toastpop { 0% { opacity: 0; transform: translate(-50%, 14px) scale(.6); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 25% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .belotetoast.on { animation: none; opacity: 1; transform: translate(-50%, 0); } .btrump.on { animation: none; } }
+
+/* Cribbage show: everything on one screen */
+.overlay.endpanel { padding: 8px; place-items: center; align-content: center; }
+.panel.show { max-height: none; overflow: visible; width: min(98vw, 520px); padding: 10px 12px 12px; }
+.panel.show h2 { font-size: 22px; margin: 2px 0 2px; } .panel.show .eyebrow { margin: 0; }
+.panel.show .showrow { padding: 4px 0; }
+.panel.show .showrow .body { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel.show .showrow .cards { margin: 2px 0; gap: 2px; flex: none; }
+.panel.show .showrow .cards i { padding: 0 2px; }
+.panel.show .minicard { width: clamp(26px, min(8vw, 6vh), 42px); }
+.panel.show .showrow small { text-align: right; flex: 1; min-width: 0; }
+.panel.show .row { margin-top: 10px; } .panel.show .srow.tot { padding: 6px 0 0; }

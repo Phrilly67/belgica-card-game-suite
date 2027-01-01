@@ -141,9 +141,9 @@ export function mountCribbage(nav: Nav, params: CribbageParams = {}): Screen {
     if (over) mutateStats((s) => { s.cribbage ??= { matches: 0, matchesWon: 0 }; s.cribbage.matches++; if (won) s.cribbage.matchesWon++; });
     if (over ? won : false) { sfx.win(); sfx.cheer(); celebrate(root); } else if (over) sfx.cheerOther();
     const rows = (v.show ?? []).map((e) => h('div', { class: 'showrow' }, h('div', { class: 'who' }, h('b', {}, e.what === 'crib' ? `Crib (${nm(e.seat)})` : nm(e.seat)), h('span', {}, `+${e.score.total}`)),
-      h('div', { class: 'cards' }, ...e.cards.map(miniCard), v.starter ? h('i', {}, '+') : null, v.starter ? miniCard(v.starter) : null),
-      h('small', {}, [e.score.fifteens && `15s ${e.score.fifteens}`, e.score.pairs && `pairs ${e.score.pairs}`, e.score.runs && `runs ${e.score.runs}`, e.score.flush && `flush ${e.score.flush}`, e.score.nobs && 'nobs 1'].filter(Boolean).join(' · ') || 'nothing')));
-    const ov = h('div', { class: 'overlay endpanel' }, h('div', { class: 'panel scroll' },
+      h('div', { class: 'body' }, h('div', { class: 'cards' }, ...e.cards.map(miniCard), v.starter ? h('i', {}, '+') : null, v.starter ? miniCard(v.starter) : null),
+      h('small', {}, [e.score.fifteens && `15s ${e.score.fifteens}`, e.score.pairs && `pairs ${e.score.pairs}`, e.score.runs && `runs ${e.score.runs}`, e.score.flush && `flush ${e.score.flush}`, e.score.nobs && 'nobs 1'].filter(Boolean).join(' · ') || 'nothing'))));
+    const ov = h('div', { class: 'overlay endpanel' }, h('div', { class: 'panel scroll show' },
       h('div', { class: 'eyebrow' }, `Deal ${v.deal}`),
       h('h2', {}, over ? (won ? (v.n === 4 ? 'Your side wins!' : 'You win!') : `${teamName(v.winner!, v)} win${v.n === 4 ? '' : 's'}`) : 'The show'),
       ...rows,
