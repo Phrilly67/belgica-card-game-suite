@@ -59,7 +59,10 @@ export function trackResult(): void {
   if (analyticsOn()) { resultRecorded(); return; }
   if (activeGame && Date.now() - gameStartedAt > 5000) track('game_end', activeGame);
 }
+/** Crawlers, link previewers, deploy screenshots and test browsers are not players. */
+const isBot = (): boolean => navigator.webdriver === true || /bot|crawl|spider|headless|lighthouse|preview|vercel|screenshot|facebookexternalhit|slurp/i.test(navigator.userAgent);
 export function startTelemetry(): void {
+  if (isBot()) return;
   if (analyticsOn()) { startAnalytics(); return; }
   track('open');
   window.setInterval(() => { tick(); flush(); }, 60000);
