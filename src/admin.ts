@@ -36,7 +36,7 @@ function loginView(note = ''): void {
     msg.className = 'msg'; msg.textContent = 'Checking…';
     const r = await auth('token', { email: email.value.trim(), password: pw.value }, '?grant_type=password');
     if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'Wrong email or password. Use the emailed code instead.'; return; }
-    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } void boot();
   };
   btn.onclick = async (): Promise<void> => {
     msg.className = 'msg'; msg.textContent = 'Sending…';
@@ -82,7 +82,7 @@ function dash(d: Row): void {
     const r = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${sess.access_token}` }, body: JSON.stringify({ password: a }) });
     window.alert(r.ok ? 'Password saved. You can now sign in with email and password.' : 'The password could not be saved (it may be too weak). Try a longer one.');
   };
-  const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
+  const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { ref.textContent = 'Refreshing…'; ref.setAttribute('disabled', ''); void boot(); };
   app.replaceChildren(
     el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, setpw, ' ', ref, ' ', out)),
     el('main', {},
@@ -113,6 +113,6 @@ async function boot(): Promise<void> {
   if (r.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
   if (r.status === 403 || r.status === 404) { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
   if (r.status !== 200) return loginView(`The server could not load the data (error ${r.status}). Try again in a minute.`);
-  dash(r.data as Row); makeCollapsible(app);
+  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } dash(r.data as Row); makeCollapsible(app);
 }
 void boot();

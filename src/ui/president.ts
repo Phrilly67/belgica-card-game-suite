@@ -114,9 +114,14 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
     const x0 = Math.round((W - (cw + step * (cnt - 1))) / 2), handY = H - ch - m * 0.5 - ch * FAN_DROP, lift = ch * 0.3;
     const ranks = myTurn ? new Set(legalSets(v.hand, v.table).map((s) => prank(v.hand.find((c) => c.id === s[0])!))) : null;
     const gv = v.phase === 'exchange' ? v.gives.find((x) => x.from === mine) : undefined;
+    // big hands (13+ cards) go in two overlapping rows so every corner number stays readable
+    const two = cnt > 12, per = Math.ceil(cnt / 2);
+    const rowStep = (n: number): number => (n > 1 ? Math.min(cw * 0.7, (W - 2 * m - cw) / (n - 1)) : 0);
     v.hand.forEach((c, i) => {
-      const sel = selected.includes(c.id), fp = fanAt(i, cnt, ch);
-      put(c.id, x0 + i * step, handY + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh || !layer.has(c.id) ? { x: W / 2, y: -ch, up: false } : undefined, delay: fresh ? i * 35 : 0 });
+      const sel = selected.includes(c.id), fp = two ? { dy: 0, rot: 0 } : fanAt(i, cnt, ch);
+      const row = two && i < per ? 0 : 1, rn = two ? (row === 0 ? per : cnt - per) : cnt, rj = two && row === 1 ? i - per : i, rs = two ? rowStep(rn) : step;
+      const cx = two ? Math.round((W - (cw + rs * (rn - 1))) / 2) + rj * rs : x0 + i * step, cy = two && row === 0 ? handY - ch * 0.42 : handY;
+      put(c.id, cx, cy + fp.dy - (sel ? lift : 0), 100 + i, true, { rot: fp.rot, from: fresh || !layer.has(c.id) ? { x: W / 2, y: -ch, up: false } : undefined, delay: fresh ? i * 35 : 0 });
       const el = layer.el(c.id); el?.classList.toggle('sel', sel); el?.classList.toggle('dim', !!ranks && !ranks.has(prank(c)) && !(gv));
     });
     // the set on the table
@@ -132,7 +137,7 @@ export function mountPresident(nav: Nav, params: PresidentParams = {}): Screen {
       banner.className = 'banner me';
       banner.textContent = gv ? `Choose ${gv.count} card${gv.count > 1 ? 's' : ''} to give to ${nm(gv.to)} (${selected.length}/${gv.count})` : `Waiting for ${v.gives.map((g) => nm(g.from)).join(' and ')} to hand cards back…`;
     } else if (v.phase === 'ended') { banner.className = 'banner'; banner.textContent = ''; }
-    else if (myTurn) { banner.className = 'banner me'; banner.textContent = v.table ? `Beat ${v.table.count === 1 ? 'the' : `the ${v.table.count}`} ${RANK_LABEL[v.table.cards[0].rank]} with a higher ${v.table.count === 1 ? 'card' : `set of ${v.table.count}`}, or pass` : 'You lead: play any card, or a pair, three or four of a kind'; }
+    else if (myTurn) { banner.className = 'banner me'; banner.textContent = v.table && !legalSets(v.hand, v.table).length ? `Nothing can beat ${v.table.count === 1 ? 'this' : `this set of ${v.table.count}`}: you have to pass` : v.table ? `Beat ${v.table.count === 1 ? 'the' : `the ${v.table.count}`} ${RANK_LABEL[v.table.cards[0].rank]} with a higher ${v.table.count === 1 ? 'card' : `set of ${v.table.count}`}, or pass` : 'You lead: play any card, or a pair, three or four of a kind'; }
     else { banner.className = 'banner'; banner.textContent = `${nm(v.turn)} is thinking…`; }
     (playBtn as HTMLButtonElement).textContent = gv ? `Give ${selected.length}/${gv.count}` : selected.length > 1 ? `Play ${selected.length} cards` : 'Play';
     playBtn.toggleAttribute('disabled', gv ? selected.length !== gv.count : !(myTurn && selected.length > 0));

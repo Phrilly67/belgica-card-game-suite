@@ -51,7 +51,7 @@ function loginView(note = ''): void {
     msg.className = 'msg'; msg.textContent = 'Checking…';
     const r = await auth('token', { email: email.value.trim(), password: pw.value }, '?grant_type=password');
     if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'Wrong email or password. Use the emailed code instead.'; return; }
-    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } void boot();
   };
   btn.onclick = async (): Promise<void> => {
     msg.className = 'msg'; msg.textContent = 'Sending…';
@@ -64,7 +64,7 @@ function loginView(note = ''): void {
     msg.className = 'msg'; msg.textContent = 'Checking…';
     const r = await auth('verify', { type: 'email', email: email.value.trim(), token: code.value.trim() });
     if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'That code did not work.'; return; }
-    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } void boot();
   };
   app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin v2'), email, pw, pgo, el('div', { class: 'msg' }, 'or get a code by email:'), btn, code, go, msg));
 }
@@ -93,7 +93,7 @@ async function boot(): Promise<void> {
   if (ov.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
   if (ov.status === 403 || (ov.data as Row | null)?.code === '42501') { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
   if (ov.status !== 200) return loginView(`The server could not load the data (error ${ov.status}). Try again in a minute.`);
-  dash(ov.data as Row, (pl.status === 200 ? pl.data : []) as Row[], from, to); makeCollapsible(app, "bc.admin2.fold");
+  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } dash(ov.data as Row, (pl.status === 200 ? pl.data : []) as Row[], from, to); makeCollapsible(app, "bc.admin2.fold");
 }
 
 function dash(d: Row, players: Row[], from: Date, to: Date): void {
@@ -112,7 +112,7 @@ function dash(d: Row, players: Row[], from: Date, to: Date): void {
     const r = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${sess.access_token}` }, body: JSON.stringify({ password: a }) });
     window.alert(r.ok ? 'Password saved. You can now sign in with email and password.' : 'The password could not be saved (it may be too weak). Try a longer one.');
   };
-  const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
+  const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { ref.textContent = 'Refreshing…'; ref.setAttribute('disabled', ''); void boot(); };
   const csvEv = el('button', { class: 'ghost' }, 'Events CSV'); csvEv.onclick = async (): Promise<void> => {
     const r = await call(`${NS}_admin_events`, { p_from: from.toISOString(), p_to: to.toISOString(), p_limit: 1000, p_offset: 0 });
     if (r.status === 200) download(`events-${NS}.csv`, r.data as Row[]);

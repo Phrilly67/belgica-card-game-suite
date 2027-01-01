@@ -5,6 +5,8 @@ import { analyticsOn, routeChanged, resultRecorded, startAnalytics } from './ana
 
 declare const __APP_VERSION__: string;
 type Ev = { kind: 'open' | 'game_start' | 'game_end' | 'active'; game?: string; secs?: number; result?: string };
+/** set by the admin page on a device the owner has signed in on: that device is then counted as the owner's, never as a player */
+const ownerDevice = (): boolean => { try { return localStorage.getItem('bc.owner') === '1'; } catch { return false; } };
 const GAMES = new Set(['klondike', 'rummy', 'gin', 'freecell', 'spider', 'hearts', 'trumps', 'bridge', 'rush', 'shithead']);
 const DEV_KEY = 'bc.device.v1';
 let queue: Ev[] = [];
@@ -35,7 +37,7 @@ function flush(): void {
     void fetch(`${url}/rest/v1/rpc/bc_track`, {
       method: 'POST', keepalive: true,
       headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ p_device: id, p_name: settings().playerName ?? '', p_version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '', p_platform: platform(), p_events: events })
+      body: JSON.stringify({ p_device: id, p_name: ownerDevice() ? 'Philstar' : (settings().playerName ?? ''), p_version: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '', p_platform: platform(), p_events: events })
     }).catch(() => undefined);
   } catch { /* offline */ }
 }
