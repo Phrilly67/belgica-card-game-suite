@@ -57,7 +57,7 @@ export function mountBelote(nav: Nav, params: BeloteParams = {}): Screen {
     oppEl, banner, board, h('div', { class: 'toolbar' }, playBtn));
 
   let L = { cw: 60, ch: 84, m: 8, W: 0, H: 0 }; let selected: string[] = []; let lastRound = -1; let endShown = false; let endTimer = 0; let showTimer = 0; let toastTimer = 0; let upTimer = 0;
-  let show: { cards: { seat: number; card: Card }[]; winner: number } | null = null; let prevTricks = 0; let prevRound = -1; let lastAnn = -1; let prevUp: Card | null = null; let leavingUp: { card: Card; to: number } | null = null;
+  let wonPiles: { ids: string[]; us: boolean }[] = []; let show: { cards: { seat: number; card: Card }[]; winner: number } | null = null; let prevTricks = 0; let prevRound = -1; let lastAnn = -1; let prevUp: Card | null = null; let leavingUp: { card: Card; to: number } | null = null;
   const mine = (): number => ctl.me; const rel = (s: number): number => (s - mine() + 4) % 4; const seatAt = (r: number): number => (mine() + r) % 4;
   const nm = (s: number): string => (s === mine() ? 'You' : ctl.names()[s] || `Seat ${s + 1}`);
   const layout = (): void => { const W = board.clientWidth, H = board.clientHeight; if (!W) return; const cw = Math.round(Math.max(44, Math.min(80, W * 0.17, (H * 0.2) / 1.4))); L = { cw, ch: Math.round(cw * 1.4), m: Math.max(6, Math.round(W * 0.02)), W, H }; layer.setSize(L.cw, L.ch); };
@@ -85,7 +85,7 @@ export function mountBelote(nav: Nav, params: BeloteParams = {}): Screen {
     showTimer = window.setTimeout(() => {
       const a = anchor(winner);
       sh.cards.forEach((t) => layer.place(t.card.id, { x: a.x, y: a.y, z: 500, up: false, scale: 0.5 }, t.card.id));
-      showTimer = window.setTimeout(() => { show = null; sh.cards.forEach((t) => layer.remove(t.card.id)); render(); }, settings().reduceMotion ? 80 : 700);
+      showTimer = window.setTimeout(() => { show = null; wonPiles.push({ ids: sh.cards.map((t) => t.card.id), us: winner % 2 === mine() % 2 }); render(); }, settings().reduceMotion ? 80 : 700);
     }, settings().reduceMotion ? 300 : 1000);
   }
   function flash(text: string): void {
@@ -124,7 +124,7 @@ export function mountBelote(nav: Nav, params: BeloteParams = {}): Screen {
     const v = ctl.view(); if (!L.W) layout();
     if (!v || !L.W) { banner.textContent = 'Waiting for the host…'; return; }
     const fresh = v.round !== lastRound || (v.phase === 'bid1' && !layer.has(v.up?.id ?? ''));
-    if (v.round !== lastRound) { lastRound = v.round; endShown = false; show = null; root.querySelector('.endpanel')?.remove(); window.clearTimeout(endTimer); prevTricks = 0; }
+    if (v.round !== lastRound) { lastRound = v.round; endShown = false; show = null; wonPiles = []; root.querySelector('.endpanel')?.remove(); window.clearTimeout(endTimer); prevTricks = 0; }
     if (fresh) { selected = []; layer.clear(); prevUp = null; leavingUp = null; }
     const { cw, ch, m, W, H } = L; const me = mine(); const t = v.team; const tr = v.trump;
     info.textContent = `Us ${v.scores[t]} · Them ${v.scores[1 - t]} · to ${TARGET}`;
@@ -153,6 +153,8 @@ export function mountBelote(nav: Nav, params: BeloteParams = {}): Screen {
       if (v.taker !== me && !settings().reduceMotion) { leavingUp = { card, to: v.taker }; window.clearTimeout(upTimer); upTimer = window.setTimeout(() => { leavingUp = null; render(); }, 800); }
     }
     if (leavingUp) { const a = anchor(leavingUp.to); put(leavingUp.card.id, a.x, a.y, 45, false, { scale: 0.7 }); }
+    // tricks already taken stay on the table, face down, beside the side that won them
+    { const cnt2 = [0, 0]; wonPiles.forEach((pl) => { const k = pl.us ? 0 : 1, n = cnt2[k]++; pl.ids.forEach((id, i) => put(id, pl.us ? m + n * 7 + i * 1.5 : W - m - cw * 1.05 - n * 7 - i * 1.5, H * 0.5 - ch * 0.3 + (pl.us ? 0 : -ch * 0.15) - n * 3 - i * 1.5, 30 + n * 4 + i, false, { scale: 0.6 })); }); }
     // the trick in progress
     (show ? show.cards : v.trick).forEach((p, k) => { const s = trickSpot(p.seat); put(p.card.id, s.x, s.y, 300 + k, true, { from: !layer.has(p.card.id) && p.seat !== me ? { ...anchor(p.seat), up: false } : undefined }); layer.el(p.card.id)?.classList.remove('dim'); layer.el(p.card.id)?.classList.toggle('trumpc', !!tr && p.card.suit === tr); });
     for (const r of [1, 2, 3]) drawFan(layer, keep, `opp-${r}`, v.handCounts[seatAt(r)], seatFan(r, L), L, { x: W / 2 - cw / 2, y: -ch }, fresh ? 30 : 0);
