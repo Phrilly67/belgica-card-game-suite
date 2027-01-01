@@ -48,7 +48,7 @@ function loginView(note = ''): void {
 }
 
 const num = (n: unknown): string => Number(n ?? 0).toLocaleString('en-GB');
-const mins = (m: unknown): string => { const x = Number(m ?? 0); return x >= 120 ? `${(x / 60).toFixed(1)} h` : `${x} min`; };
+const mins = (m: unknown): string => { const x = Number(m ?? 0); return x >= 120 ? `${(x / 60).toFixed(1)} h` : `${x.toFixed(1)} min`; };
 const when = (iso: unknown): string => { const d = new Date(String(iso)); return isNaN(+d) ? '' : d.toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 const ago = (iso: unknown): string => { const s = (Date.now() - +new Date(String(iso))) / 1000; return s < 90 ? 'now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
 
@@ -63,7 +63,7 @@ function dash(d: Row): void {
   const t = d.totals as Row, days = d.days as Row[], games = d.games as Row[], players = d.players as Row[], recent = d.recent as Row[], byName = (d.by_name ?? []) as Row[], owner = (d.owner ?? { devices: [], recent: [] }) as { devices: Row[]; recent: Row[] };
   const tile = (v: string, l: string): HTMLElement => el('div', { class: 'tile' }, el('b', {}, v), el('span', {}, l));
   const max = Math.max(1, ...days.map((x) => Number(x.players)));
-  const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.players} players, ${x.games} games, ${x.minutes} min`, style: `height:${(Number(x.players) / max) * 100}%` }, el('i', {}, String(x.day).slice(8))); return b; }));
+  const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.players} players, ${x.games} games, ${Number(x.minutes).toFixed(1)} min`, style: `height:${(Number(x.players) / max) * 100}%` }, el('i', {}, String(x.day).slice(8))); return b; }));
   const out = el('button', { class: 'ghost' }, 'Sign out'); out.onclick = (): void => { save(null); loginView(); };
   const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
   app.replaceChildren(
