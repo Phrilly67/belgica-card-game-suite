@@ -125,44 +125,54 @@ class MusicPlayer {
     this.emit();
   }
 
+  /** Two permanent <audio> elements that take turns. iOS only lets an element play without a tap if it was started by a tap
+   *  once, so we never create new ones: the next song is just a new src on the element that is free. */
+  private pool: { el: HTMLAudioElement; gain: GainNode }[] = [];
+  private poolFor(ctx: AudioContext, bus: GainNode): void {
+    if (this.pool.length) return;
+    for (let k = 0; k < 2; k++) {
+      const el = new Audio(); el.preload = 'auto'; el.crossOrigin = 'anonymous';
+      const gain = ctx.createGain(); gain.gain.value = 0.0001;
+      ctx.createMediaElementSource(el).connect(gain).connect(bus);
+      this.pool.push({ el, gain });
+      el.addEventListener('ended', () => this.cur?.el === el && this.next());
+      el.addEventListener('pause', () => { if (this.cur?.el === el && !el.ended && this.wanted && !this.muted && !document.hidden) { this.emit(); this.recover(); } });
+      el.addEventListener('playing', () => { if (this.cur?.el === el) this.emit(); });
+      el.addEventListener('error', () => { if (this.cur?.el === el && el.getAttribute('src')) window.setTimeout(() => this.cur?.el === el && this.next(), 1500); });
+      el.addEventListener('stalled', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && el.paused && !this.muted && this.revive(), 3000); });
+      el.addEventListener('timeupdate', () => {
+        // start the next track early so they overlap; if that fails, 'ended' still starts it
+        if (this.cur?.el === el && isFinite(el.duration) && el.duration - el.currentTime < FADE && !el.dataset.handed) { el.dataset.handed = '1'; this.next(); }
+      });
+    }
+  }
+
   private next(): void {
     const bus = musicBus();
     if (!bus || !this.tracks.length) return;
     const ctx = bus.context as AudioContext;
+    this.poolFor(ctx, bus);
     if (this.pos >= this.order.length) { this.order = shuffled(this.tracks.length, this.order[this.order.length - 1]); this.pos = 0; } // reshuffle: endless random play
     const src = this.tracks[this.order[this.pos++]];
-    const el = new Audio(src);
-    el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
-    const node = ctx.createMediaElementSource(el);
-    const gain = ctx.createGain();
-    gain.gain.value = 0.0001;
-    node.connect(gain).connect(bus);
     const old = this.cur;
-    this.cur = { el, gain };
-    el.addEventListener('ended', () => this.cur?.el === el && this.next());
-    el.addEventListener('pause', () => { if (this.cur?.el === el && !el.ended && this.wanted && !this.muted && !document.hidden) { this.emit(); this.recover(); } });
-    el.addEventListener('playing', () => { if (this.cur?.el === el) this.emit(); });
-    el.addEventListener('error', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && this.next(), 1500); });
-    el.addEventListener('stalled', () => { if (this.cur?.el === el) window.setTimeout(() => this.cur?.el === el && el.paused && !this.muted && this.revive(), 3000); });
-    el.addEventListener('timeupdate', () => {
-      // start the next track early so they overlap
-      if (this.cur?.el === el && el.duration && el.duration - el.currentTime < FADE && !el.dataset.handed) {
-        el.dataset.handed = '1';
-        this.next();
-      }
-    });
+    const slot = this.pool.find((x) => x !== old) ?? this.pool[0];
+    const { el, gain } = slot;
+    delete el.dataset.handed;
+    el.src = src; el.load();
+    gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.value = 0.0001;
+    this.cur = slot;
     void el.play().then(() => {
       const t = ctx.currentTime;
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(0.0001, t);
       gain.gain.exponentialRampToValueAtTime(1, t + FADE);
-      if (old) {
-        old.gain.gain.setValueAtTime(old.gain.gain.value, t);
+      if (old && old !== slot) {
+        old.gain.gain.cancelScheduledValues(t);
+        old.gain.gain.setValueAtTime(Math.max(0.0001, old.gain.gain.value), t);
         old.gain.gain.exponentialRampToValueAtTime(0.0001, t + FADE);
-        setTimeout(() => { old.el.pause(); old.el.src = ''; }, FADE * 1000 + 200);
+        window.setTimeout(() => { if (this.cur !== old) old.el.pause(); }, FADE * 1000 + 200);
       }
-    }).catch(() => undefined);
+    }).catch(() => { window.setTimeout(() => { if (this.cur === slot && this.wanted && !this.muted && slot.el.paused) this.recover(); }, 300); });
   }
 }
 
