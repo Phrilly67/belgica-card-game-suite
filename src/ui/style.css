@@ -424,3 +424,8 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .popp b { display: block; font: 700 12px var(--serif); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .popp span { display: block; font: 600 11px var(--sans); color: rgba(247, 240, 221, .85); }
 .popp i { display: block; font: italic 600 10px var(--serif); color: rgba(230, 205, 138, .8); }
+
+.pilelbl { position: absolute; text-align: center; font: 700 11px var(--sans); color: var(--gold); pointer-events: none; z-index: 3; text-shadow: 0 1px 3px #000; }
+.pilelbl.frozen { color: #9fd8ff; }
+.card.canasta-nat { filter: drop-shadow(0 0 5px #e6cd8a); }
+.card.canasta-mix { filter: drop-shadow(0 0 5px #8ac0e6); }
