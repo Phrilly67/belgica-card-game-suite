@@ -97,7 +97,8 @@ describe('reconnection', () => {
     stranger.join('Stranger');
     await settle();
     expect(stranger.seat).toBe(-1);
-    expect(stranger.lastError).toContain('started');
+    expect(stranger.status).toBe('rejected');
+    expect(stranger.rejectReason).toContain('started');
   });
   it('host can snapshot and resume an unfinished game', async () => {
     const { host } = await setup(1, 2);

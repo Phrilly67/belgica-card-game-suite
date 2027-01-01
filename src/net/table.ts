@@ -16,12 +16,17 @@ export interface Seat {
   clientId?: string;
   token?: string; // secret that proves a client owns the seat (enables reconnection)
   connected?: boolean;
+  /** when the host last heard from this seat's phone (heartbeat), and the join attempt it last confirmed */
+  lastSeen?: number;
+  attempt?: string;
 }
 export interface LobbySeat {
   kind: SeatKind;
   name: string;
   personality?: string;
   connected?: boolean;
+  /** a person whose phone has gone quiet: the seat is kept for them for a while */
+  reconnecting?: boolean;
 }
 
 export interface Look { deck: string; back: string; env: string }
@@ -35,14 +40,28 @@ export interface HostSnapshot {
 
 export interface GameChoice { id: string; name: string; detail: string }
 
+/** how many people each family-table game really needs (not the lobby's seat count) */
+export const GAME_LIMITS: Record<string, { min: number; max: number }> = {
+  'rummy-100': { min: 2, max: 4 }, 'rummy-500': { min: 2, max: 4 }, hearts: { min: 4, max: 4 }, rush: { min: 2, max: 4 }
+};
+export interface StartCheck { ok: boolean; reason: string }
+/** someone with no seat credentials asking to take over the seat of a player who has gone quiet; only the host can approve it */
+export interface Claim { clientId: string; name: string; seat: number; attempt: string }
+
 export class TableHost {
+  /** a phone that has been silent this long is shown as "reconnecting" and no longer counts as present */
+  static GRACE_MS = 12_000;
+  /** in the lobby, a seat whose player stayed away this long is given back to the table */
+  static RELEASE_MS = 45_000;
   readonly hostId = newId();
+  claims: Claim[] = [];
   state: RummyState | null = null;
   seats: Seat[];
   private channels: { ch: Channel; off: () => void }[] = [];
   private listeners = new Set<() => void>();
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private lobbyBeat: ReturnType<typeof setInterval> | null = null;
+  private sweeper: ReturnType<typeof setInterval> | null = null;
   aiDelay = 900;
   /** the host's chosen deck, card back and scene: guests display the table the way the host sees it */
   look: Look | null = null;
@@ -64,16 +83,39 @@ export class TableHost {
     this.channels.push({ ch, off: ch.subscribe((m) => this.handle(m)) });
     // the seat list is public chatter and can be lost: repeat it while the table waits
     this.lobbyBeat ??= setInterval(() => { if (!this.state) this.send('*', 'lobby', { seats: this.lobby(), started: false, look: this.look, game: this.game }); }, 4000);
+    this.sweeper ??= setInterval(() => this.sweep(), 2000);
   }
-  private stopBeat(): void { if (this.lobbyBeat) clearInterval(this.lobbyBeat); this.lobbyBeat = null; }
+  private stopBeat(): void {
+    if (this.lobbyBeat) clearInterval(this.lobbyBeat);
+    if (this.sweeper) clearInterval(this.sweeper);
+    this.lobbyBeat = null; this.sweeper = null;
+  }
+  /** Phones that went quiet are marked reconnecting; in the lobby their seat is eventually released. */
+  sweep(): void {
+    const now = Date.now();
+    let dirty = false;
+    this.seats.forEach((s, i) => {
+      if (s.kind !== 'human' || s.clientId === this.hostId) return;
+      const quiet = now - (s.lastSeen ?? now);
+      if (s.connected !== false && quiet > TableHost.GRACE_MS) { s.connected = false; dirty = true; }
+      else if (!this.state && s.connected === false && quiet > TableHost.RELEASE_MS) { this.seats[i] = { kind: 'open', name: 'Open seat' }; dirty = true; }
+    });
+    if (dirty) this.changed();
+  }
   close(): void {
+    const open = this.channels;
+    if (open.length) {
+      // tell the guests (twice: a message can be lost) and keep the channels open a moment so the notice really leaves
+      const bye = (): void => { for (const c of open) c.ch.post({ room: this.room, from: this.hostId, to: '*', kind: 'closed', data: { reason: 'The host closed the table.' } }); };
+      bye();
+      setTimeout(bye, 250);
+    }
     this.stopBeat();
     if (this.aiTimer) clearTimeout(this.aiTimer);
-    this.channels.forEach((c) => {
-      c.off();
-      c.ch.close();
-    });
+    open.forEach((c) => c.off());
     this.channels = [];
+    if (open.length) setTimeout(() => open.forEach((c) => c.ch.close()), 700);
+    else open.forEach((c) => c.ch.close());
   }
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
@@ -90,7 +132,50 @@ export class TableHost {
     this.changed();
   }
   lobby(): LobbySeat[] {
-    return this.seats.map(({ kind, name, personality, connected }) => ({ kind, name, personality, connected }));
+    return this.seats.map(({ kind, name, personality, connected }) => ({ kind, name, personality, connected, reconnecting: kind === 'human' && connected === false }));
+  }
+  /** people really present: connected human seats */
+  connectedHumans(): number { return this.seats.filter((s) => s.kind === 'human' && s.connected !== false).length; }
+  /** Can the table start right now? The host enforces this for every way of starting (and of handing off to another game). */
+  startCheck(): StartCheck {
+    if (this.needsGame && !this.game) return { ok: false, reason: 'Choose a game first' };
+    const lim = (this.game && GAME_LIMITS[this.game.id]) ?? { min: 2, max: this.seats.length };
+    const here = this.connectedHumans();
+    const away = this.humans() - here;
+    if (here > lim.max) return { ok: false, reason: `${this.game?.name ?? 'This game'} takes at most ${lim.max} players` };
+    if (!this.fillComputers) {
+      if (away > 0) return { ok: false, reason: `${away === 1 ? 'A player is' : `${away} players are`} reconnecting: wait, or remove ${away === 1 ? 'them' : 'them'}` };
+      if (here < lim.min) return { ok: false, reason: lim.min === lim.max ? `${this.game?.name ?? 'This game'} needs all ${lim.min} seats filled (${here} here)` : `Needs at least ${lim.min} people here (${here} now)` };
+    }
+    return { ok: true, reason: '' };
+  }
+  /** Host: give a (stale) seat back to the table. */
+  removeSeat(i: number): void {
+    const s = this.seats[i];
+    if (!s || s.kind !== 'human' || s.clientId === this.hostId) return;
+    if (s.clientId) this.send(s.clientId, 'rejected', { reason: 'The host removed you from the table.', code: 'removed', terminal: true, attempt: s.attempt });
+    this.seats[i] = this.state ? { kind: 'ai', name: s.name, level: 'normal', personality: PERSONALITIES[1].id, connected: true } : { kind: 'open', name: 'Open seat' };
+    this.claims = this.claims.filter((c) => c.seat !== i);
+    this.changed();
+  }
+  /** Host: let a new phone without credentials take over a quiet player's seat. */
+  approveClaim(clientId: string): void {
+    const c = this.claims.find((x) => x.clientId === clientId);
+    if (!c) return;
+    const s = this.seats[c.seat];
+    if (!s || s.kind !== 'human') return;
+    if (s.clientId && s.clientId !== clientId) this.send(s.clientId, 'rejected', { reason: 'Another phone took your seat.', code: 'removed', terminal: true, attempt: s.attempt });
+    this.seats[c.seat] = { ...s, name: c.name, clientId, token: newId(24), connected: true, lastSeen: Date.now(), attempt: c.attempt };
+    this.claims = this.claims.filter((x) => x.clientId !== clientId);
+    this.send(clientId, 'welcome', { seat: c.seat, token: this.seats[c.seat].token, attempt: c.attempt });
+    this.changed();
+  }
+  denyClaim(clientId: string): void {
+    const c = this.claims.find((x) => x.clientId === clientId);
+    if (!c) return;
+    this.claims = this.claims.filter((x) => x.clientId !== clientId);
+    this.send(clientId, 'rejected', { reason: 'The host did not accept the request.', code: 'denied', terminal: true, attempt: c.attempt });
+    this.changed();
   }
   /** Family tables: whether empty seats are played by the computer (default) or dropped so only the people at the table play. */
   fillComputers = true;
@@ -100,16 +185,13 @@ export class TableHost {
   private dropOpenSeats(): void {
     this.seats = this.seats.filter((s) => s.kind !== 'open');
     this.seats.forEach((s, i) => {
-      if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId) this.send(s.clientId, 'welcome', { seat: i, token: s.token });
+      if (s.kind === 'human' && s.clientId && s.clientId !== this.hostId) this.send(s.clientId, 'welcome', { seat: i, token: s.token, attempt: s.attempt });
     });
   }
   /** Fill still-open seats with AI opponents (unless switched off) and deal. */
   start(seed = randomSeed()): void {
-    if (this.needsGame && !this.game) return;
-    if (!this.fillComputers) {
-      if (this.humans() < 2) return;
-      this.dropOpenSeats();
-    }
+    if (!this.startCheck().ok) return;
+    if (!this.fillComputers) this.dropOpenSeats();
     let k = 0;
     this.seats.forEach((s, i) => {
       if (s.kind === 'open') this.setSeatAi(i, PERSONALITIES[k++ % PERSONALITIES.length].id);
@@ -143,7 +225,8 @@ export class TableHost {
   }
 
   /** Family tables: the host chose another game. Tell everybody, then give the seats and the open channels to that game's table. */
-  handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } {
+  handoff(): { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number } | null {
+    if (!this.startCheck().ok) return null;
     if (!this.fillComputers) this.dropOpenSeats(); // "Only us": the game has just the people who joined
     this.send('*', 'lobby', { seats: this.lobby(), started: true, look: this.look, game: this.game });
     const out = { room: this.room, hostId: this.hostId, seats: this.seats.map((s) => ({ ...s })), channels: this.channels.map((c) => c.ch), look: this.look, target: this.target };
@@ -163,33 +246,79 @@ export class TableHost {
 
   private handle(m: Msg): void {
     if (m.room !== this.room || (m.to !== this.hostId && m.to !== '*')) return;
-    const d = m.data as Record<string, unknown>;
+    const d = (m.data ?? {}) as Record<string, unknown>;
+    const attempt = typeof d.attempt === 'string' ? d.attempt : '';
+    const now = Date.now();
     if (m.kind === 'join') {
       const token = typeof d.token === 'string' ? d.token : '';
-      let i = token ? this.seats.findIndex((s) => s.token === token) : -1;
-      if (i < 0) i = this.seats.findIndex((s) => s.kind === 'human' && s.clientId === m.from); // same phone asking again (its welcome got lost)
-      if (i < 0 && !this.state) i = this.seats.findIndex((s) => s.kind === 'open');
-      if (i < 0) return this.send(m.from, 'rejected', { reason: this.state ? 'Game already started' : 'Table is full' });
-      const seat = this.seats[i];
-      if (seat.kind === 'human' && seat.clientId === m.from) { // a known phone checking in: answer only that phone
-        this.send(m.from, 'welcome', { seat: i, token: seat.token });
+      const welcome = (i: number): void => {
+        this.send(m.from, 'welcome', { seat: i, token: this.seats[i].token, attempt });
         if (this.state) this.send(m.from, 'view', { view: viewFor(this.state, i), look: this.look });
         else this.send(m.from, 'lobby', { seats: this.lobby(), started: false, look: this.look, game: this.game });
+      };
+      // 1. a phone we already know checks in again (its welcome got lost, or it just woke up)
+      let i = this.seats.findIndex((s) => s.kind === 'human' && s.clientId === m.from);
+      if (i >= 0) {
+        const s = this.seats[i];
+        const wasAway = s.connected === false;
+        s.lastSeen = now; s.connected = true; s.attempt = attempt;
+        welcome(i);
+        if (wasAway) this.changed();
         return;
       }
-      this.seats[i] = {
-        ...seat,
-        kind: 'human',
-        name: seat.kind === 'human' ? seat.name : String(d.name ?? 'Guest').slice(0, 20),
-        clientId: m.from,
-        token: seat.token ?? newId(24),
-        connected: true
-      };
-      this.send(m.from, 'welcome', { seat: i, token: this.seats[i].token });
-      this.changed();
+      // 2. a new session of a returning player proves the seat with its token; the token is replaced so older sessions stop working
+      i = token ? this.seats.findIndex((s) => s.kind === 'human' && s.token === token && s.clientId !== this.hostId) : -1;
+      if (i >= 0) {
+        const old = this.seats[i];
+        if (old.clientId && old.clientId !== m.from) this.send(old.clientId, 'rejected', { reason: 'You joined from another screen.', code: 'replaced', terminal: true, attempt: old.attempt });
+        this.seats[i] = { ...old, clientId: m.from, token: newId(24), connected: true, lastSeen: now, attempt };
+        this.claims = this.claims.filter((c) => c.clientId !== m.from);
+        welcome(i);
+        this.changed();
+        return;
+      }
+      // 3. a free seat (only before the game starts)
+      i = this.state ? -1 : this.seats.findIndex((s) => s.kind === 'open');
+      if (i >= 0) {
+        this.seats[i] = { kind: 'human', name: String(d.name ?? 'Guest').trim().slice(0, 20) || 'Guest', clientId: m.from, token: newId(24), connected: true, lastSeen: now, attempt };
+        this.claims = this.claims.filter((c) => c.clientId !== m.from);
+        welcome(i);
+        this.changed();
+        return;
+      }
+      // 4. no seat. If a player has gone quiet, the newcomer may ask the host to take over that seat; nobody is replaced by name alone.
+      const stale = this.seats.findIndex((s) => s.kind === 'human' && s.connected === false && s.clientId !== this.hostId);
+      if (stale >= 0) {
+        const name = String(d.name ?? 'Guest').trim().slice(0, 20) || 'Guest';
+        const existing = this.claims.find((c) => c.clientId === m.from);
+        if (existing) { existing.attempt = attempt; existing.name = name; }
+        else { this.claims.push({ clientId: m.from, name, seat: stale, attempt }); this.changed(); }
+        this.send(m.from, 'pending', { attempt, reason: `The table is full. ${this.seats[stale].name} seems to be away: waiting for the host to let you take that seat.` });
+        return;
+      }
+      this.send(m.from, 'rejected', { attempt, terminal: true, code: this.state ? 'started' : 'full', reason: this.state ? 'Game already started' : 'Table is full' });
+    } else if (m.kind === 'ping') {
+      const s = this.seats.find((x) => x.kind === 'human' && x.clientId === m.from && x.token === d.token);
+      if (s) {
+        const wasAway = s.connected === false;
+        s.lastSeen = now; s.connected = true;
+        if (wasAway) this.changed();
+      }
+      this.send(m.from, 'pong', { seated: !!s });
+    } else if (m.kind === 'leave') {
+      // authenticated and idempotent: only the seat's current session and token can release it
+      const i = this.seats.findIndex((s) => s.kind === 'human' && s.clientId === m.from && s.token === d.token && s.clientId !== this.hostId);
+      const wasClaim = this.claims.some((c) => c.clientId === m.from);
+      this.claims = this.claims.filter((c) => c.clientId !== m.from);
+      if (i >= 0) {
+        this.seats[i] = this.state ? { ...this.seats[i], connected: false, lastSeen: 0 } : { kind: 'open', name: 'Open seat' };
+        this.changed();
+      } else if (wasClaim) this.changed();
+      this.send(m.from, 'left', {});
     } else if (m.kind === 'act') {
       const i = this.seats.findIndex((s) => s.clientId === m.from);
       if (i < 0) return this.send(m.from, 'rejected', { reason: 'Not seated' });
+      this.seats[i].lastSeen = now;
       const err = this.act(i, String(d.token), d.action as RummyAction, Number(d.version));
       if (err && !d.retry) this.send(m.from, 'rejected', { reason: err });
     } else if (m.kind === 'next') {
@@ -241,22 +370,39 @@ export class TableHost {
   }
 }
 
-/** Remote (or loopback) client for one seat. Holds only what the host chose to send it. */
+export type JoinStatus = 'joining' | 'pending' | 'seated' | 'reconnecting' | 'rejected' | 'timeout' | 'closed' | 'left';
+
+/** Remote (or loopback) client for one seat. Holds only what the host chose to send it.
+ *  A guest counts as "seated" only after the current host confirmed a seat for the current join attempt. */
 export class TableClient {
+  /** how long a join may stay unanswered before the guest is offered Retry / Edit code / Leave */
+  static joinTimeoutMs = 12_000;
+  /** how long a seated guest may hear nothing from the host before the screen says "reconnecting" */
+  static SILENCE_MS = 8_000;
   readonly clientId = newId();
   seat = -1;
   token = '';
+  status: JoinStatus = 'joining';
+  /** why a join was refused, the host closed the table, or a takeover is pending */
+  rejectReason = '';
+  attempt = '';
   view: RummyView | null = null;
   lobby: LobbySeat[] = [];
   look: Look | null = null;
   game: GameChoice | null = null;
   started = false;
   lastError = '';
+  /** true only while the host has confirmed our seat */
+  get seated(): boolean { return this.status === 'seated'; }
+  /** we hold a seat (possibly while reconnecting) */
+  get hasSeat(): boolean { return this.seat >= 0 && (this.status === 'seated' || this.status === 'reconnecting'); }
   private off: () => void;
   private lastRx = Date.now();
   private myName = 'Guest';
   private pending: { action: RummyAction; version: number; at: number; tries: number } | null = null;
   private keep: ReturnType<typeof setInterval> | null = null;
+  private joinTimer: ReturnType<typeof setTimeout> | null = null;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   private onWake = (): void => { this.checkIn(); };
   private listeners = new Set<() => void>();
   constructor(private room: string, private ch: Channel, private hostId?: string) {
@@ -266,37 +412,69 @@ export class TableClient {
     this.keep = setInterval(() => this.tick(), 1500);
     if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', this.onWake); window.addEventListener('online', this.onWake); }
   }
+  private get terminal(): boolean { return this.status === 'rejected' || this.status === 'timeout' || this.status === 'closed' || this.status === 'left'; }
   private checkIn(): void {
-    if (this.detached || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
-    this.join(this.myName, this.token || undefined);
+    if (this.detached || this.terminal || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    this.post('join', { name: this.myName, token: this.token || undefined, attempt: this.attempt });
+  }
+  /** ask the host again (wake, reconnect) without starting a new attempt */
+  resync(): void { this.checkIn(); }
+  private post(kind: string, data: Record<string, unknown>): void {
+    this.ch.post({ room: this.room, from: this.clientId, to: '*', kind, data });
   }
   private tick(): void {
-    if (this.detached) return;
+    if (this.detached || this.terminal) return;
     const p = this.pending;
     if (p && this.view && this.view.version === p.version && Date.now() - p.at > 1800 && p.tries < 40) {
       p.tries++; p.at = Date.now();
-      this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'act', data: { token: this.token, version: p.version, action: p.action, retry: true } });
+      this.post('act', { token: this.token, version: p.version, action: p.action, retry: true });
     }
-    if (Date.now() - this.lastRx > 3500 || this.seat < 0) this.checkIn(); // nothing heard for a while, or not seated yet
+    if (this.status === 'joining' || this.status === 'pending') { this.checkIn(); return; }
+    // seated: heartbeat (also tells the host we are alive), and notice when the host has gone quiet
+    this.post('ping', { token: this.token });
+    const quiet = Date.now() - this.lastRx;
+    if (quiet > TableClient.SILENCE_MS && this.status === 'seated') { this.status = 'reconnecting'; this.notify(); }
+    if (quiet > 3500) this.checkIn();
   }
+  private notify(): void { this.listeners.forEach((f) => f()); }
   onChange(fn: () => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
+  /** Start a new join attempt. Nothing is shown as joined until the host answers *this* attempt. */
   join(name: string, token?: string): void {
     this.myName = name;
-    this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'join', data: { name, token } });
+    if (token) this.token = token;
+    this.attempt = newId(8);
+    this.status = 'joining';
+    this.rejectReason = '';
+    this.seat = -1;
+    if (this.joinTimer) clearTimeout(this.joinTimer);
+    this.joinTimer = setTimeout(() => {
+      if (this.status === 'joining') { this.status = 'timeout'; this.notify(); }
+    }, TableClient.joinTimeoutMs);
+    this.post('join', { name, token: token || this.token || undefined, attempt: this.attempt });
+    this.notify();
+  }
+  /** after a timeout (or a rejection that may have cleared): try again with the same name and credentials */
+  retry(): void { this.join(this.myName, this.token || undefined); }
+  /** Leave the table: an authenticated, idempotent message; sent twice in case one is lost. */
+  leave(): void {
+    if (this.status === 'left' || this.detached) return;
+    const data = { token: this.token, attempt: this.attempt };
+    this.post('leave', data);
+    this.leaveTimer = setTimeout(() => { try { this.post('leave', data); } catch { /* channel closed */ } }, 300);
+    this.status = 'left';
+    this.stopKeep();
+    this.notify();
   }
   act(action: RummyAction): void {
     if (!this.view) return;
     this.pending = { action, version: this.view.version, at: Date.now(), tries: 0 };
-    this.ch.post({
-      room: this.room, from: this.clientId, to: '*', kind: 'act',
-      data: { token: this.token, version: this.view.version, action }
-    });
+    this.post('act', { token: this.token, version: this.view.version, action });
   }
   nextRound(): void {
-    this.ch.post({ room: this.room, from: this.clientId, to: '*', kind: 'next', data: { token: this.token } });
+    this.post('next', { token: this.token });
   }
   /** Hand this seat (channel, ids, token) to another game's client; this object then stops listening and will not close the channel. */
   detach(): { ch: Channel; room: string; clientId: string; seat: number; token: string; hostId: string | undefined; look: Look | null } {
@@ -308,35 +486,72 @@ export class TableClient {
   private detached = false;
   private stopKeep(): void {
     if (this.keep) clearInterval(this.keep);
-    this.keep = null;
+    if (this.joinTimer) clearTimeout(this.joinTimer);
+    this.keep = null; this.joinTimer = null;
     if (typeof document !== 'undefined') { document.removeEventListener('visibilitychange', this.onWake); window.removeEventListener('online', this.onWake); }
   }
   close(): void {
     this.off();
     this.stopKeep();
-    if (!this.detached) this.ch.close();
+    this.listeners.clear();
+    if (this.detached) return;
+    // a Leave that is still being repeated gets a moment to go out before the channel closes
+    if (this.leaveTimer) setTimeout(() => this.ch.close(), 700);
+    else this.ch.close();
   }
   private handle(m: Msg): void {
     if (m.room !== this.room || (m.to !== this.clientId && m.to !== '*')) return;
-    this.hostId = this.hostId ?? m.from;
-    this.lastRx = Date.now();
-    const d = m.data as Record<string, any>;
+    const d = (m.data ?? {}) as Record<string, any>;
+    const fromHost = !this.hostId || m.from === this.hostId; // before the first confirmation any sender could be the host
+    const confirmed = !!this.hostId && m.from === this.hostId;
     if (m.kind === 'welcome') {
+      if (!fromHost || d.attempt !== this.attempt || this.terminal) return; // an answer to some older attempt, or a stranger
+      this.hostId = m.from;
       this.seat = d.seat;
       this.token = d.token;
-    } else if (m.kind === 'view') {
-      this.view = d.view as RummyView;
-      if (this.pending && this.view.version !== this.pending.version) this.pending = null;
-      if (d.look) this.look = d.look as Look;
+      this.status = 'seated';
+      this.rejectReason = '';
+      if (this.joinTimer) clearTimeout(this.joinTimer);
+    } else if (m.kind === 'pending') {
+      if (d.attempt !== this.attempt || this.terminal) return;
+      this.status = 'pending';
+      this.rejectReason = String(d.reason ?? '');
+    } else if (m.kind === 'rejected') {
+      if (d.terminal) {
+        if (d.attempt !== this.attempt || (this.hostId && m.from !== this.hostId)) return;
+        this.status = 'rejected';
+        this.rejectReason = String(d.reason ?? 'Could not join');
+        this.seat = -1;
+        this.pending = null;
+        if (this.joinTimer) clearTimeout(this.joinTimer);
+      } else {
+        if (!confirmed) return;
+        this.lastError = String(d.reason); // the host refused a move: do not send it again
+        this.pending = null;
+      }
+    } else if (m.kind === 'closed') {
+      if (!confirmed) return;
+      this.status = 'closed';
+      this.rejectReason = String(d.reason ?? 'The host closed the table.');
+      if (this.joinTimer) clearTimeout(this.joinTimer);
     } else if (m.kind === 'lobby') {
+      if (this.terminal || !fromHost) return;
       this.lobby = d.seats;
       this.started = d.started;
       this.game = (d.game as GameChoice | null) ?? null;
       if (d.look) this.look = d.look as Look;
-    } else if (m.kind === 'rejected') {
-      this.lastError = String(d.reason);
-      this.pending = null; // the host said no: do not send it again
-    }
-    this.listeners.forEach((f) => f());
+      if (confirmed) { this.lastRx = Date.now(); if (this.status === 'reconnecting') this.status = 'seated'; }
+    } else if (m.kind === 'view') {
+      if (!confirmed || this.terminal) return;
+      this.view = d.view as RummyView;
+      if (this.pending && this.view.version !== this.pending.version) this.pending = null;
+      if (d.look) this.look = d.look as Look;
+    } else if (m.kind === 'pong') {
+      if (!confirmed) return;
+      if (this.status === 'reconnecting') this.status = 'seated';
+      if (d.seated === false && this.status === 'seated') this.checkIn(); // the host no longer knows us: ask again
+    } else return;
+    if (confirmed || m.kind === 'welcome') this.lastRx = Date.now();
+    this.notify();
   }
 }
