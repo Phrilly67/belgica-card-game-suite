@@ -68,7 +68,59 @@ function table(cols: [string, string, boolean?][], rows: Row[], fmt: Record<stri
   return el('div', { class: 'scroll' }, t);
 }
 
-function dash(d: Row): void {
+
+interface Track { id: number; title: string; url: string; built_in: boolean }
+const BUCKET = 'bc-music';
+async function call(name: string, body: unknown): Promise<Response> {
+  const s = load()!;
+  return fetch(`${URL_}/rest/v1/rpc/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${s.access_token}` }, body: JSON.stringify(body) });
+}
+function playlistSection(tracks: Track[]): HTMLElement {
+  const box = el('div', {});
+  const msg = el('div', { class: 'msg' }, tracks.length ? '' : 'No tracks yet.');
+  const list = el('div', { class: 'scroll' });
+  const render = (): void => {
+    list.replaceChildren(el('table', {}, el('tbody', {}, ...tracks.map((t) => {
+      const play = el('button', { class: 'ghost' }, 'Play'); let a: HTMLAudioElement | null = null;
+      play.onclick = (): void => { if (a) { a.pause(); a = null; play.textContent = 'Play'; return; } a = new Audio(new URL(t.url, location.origin + '/').href); void a.play(); play.textContent = 'Stop'; a.onended = (): void => { a = null; play.textContent = 'Play'; }; };
+      const del = el('button', { class: 'ghost' }, 'Delete');
+      del.onclick = async (): Promise<void> => {
+        if (!window.confirm(`Delete "${t.title}" from the playlist?`)) return;
+        a?.pause();
+        const r = await call('bc_playlist_delete', { p_id: t.id });
+        if (!r.ok) { msg.className = 'msg err'; msg.textContent = 'Could not delete.'; return; }
+        const mark = `/storage/v1/object/public/${BUCKET}/`; const i = t.url.indexOf(mark);
+        if (i >= 0) { const s = load()!; await fetch(`${URL_}/storage/v1/object/${BUCKET}/${t.url.slice(i + mark.length)}`, { method: 'DELETE', headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}` } }).catch(() => undefined); }
+        tracks.splice(tracks.indexOf(t), 1); msg.className = 'msg'; msg.textContent = 'Deleted. Phones pick up the change next time the game opens.'; render();
+      };
+      return el('tr', {}, el('td', {}, t.title + (t.built_in ? ' (built-in)' : '')), el('td', {}, play), el('td', {}, del));
+    }))));
+  };
+  render();
+  const title = el('input', { placeholder: 'Track name' }) as HTMLInputElement;
+  const file = el('input', { type: 'file', accept: 'audio/mp4,audio/x-m4a,audio/mpeg,.m4a,.mp3,.aac' }) as HTMLInputElement;
+  const add = el('button', {}, 'Add track');
+  add.onclick = async (): Promise<void> => {
+    const f = file.files?.[0]; const name = title.value.trim() || f?.name.replace(/\.[^.]+$/, '') || '';
+    if (!f || !name) { msg.className = 'msg err'; msg.textContent = 'Choose an audio file (m4a or mp3, max 15 MB).'; return; }
+    msg.className = 'msg'; msg.textContent = 'Uploading…'; add.setAttribute('disabled', '');
+    try {
+      const s = load()!; const path = `${Date.now()}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+      const up = await fetch(`${URL_}/storage/v1/object/${BUCKET}/${path}`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${s.access_token}`, 'Content-Type': f.type || 'audio/mp4' }, body: f });
+      if (!up.ok) throw new Error('upload');
+      const url = `${URL_}/storage/v1/object/public/${BUCKET}/${path}`;
+      const r = await call('bc_playlist_add', { p_title: name, p_url: url });
+      if (!r.ok) throw new Error('add');
+      tracks.push({ id: Number(await r.json()), title: name, url, built_in: false });
+      title.value = ''; file.value = ''; msg.textContent = 'Added. Phones pick it up next time the game opens.'; render();
+    } catch { msg.className = 'msg err'; msg.textContent = 'Could not add the track (file too big or not audio?).'; }
+    add.removeAttribute('disabled');
+  };
+  box.append(list, el('div', { class: 'row' }, title, file, add), msg);
+  return box;
+}
+
+function dash(d: Row, tracks: Track[]): void {
   const t = d.totals as Row, days = d.days as Row[], games = d.games as Row[], players = d.players as Row[], recent = d.recent as Row[], byName = (d.by_name ?? []) as Row[], owner = (d.owner ?? { devices: [], recent: [] }) as { devices: Row[]; recent: Row[] };
   const tile = (v: string, l: string): HTMLElement => el('div', { class: 'tile' }, el('b', {}, v), el('span', {}, l));
   const max = Math.max(1, ...days.map((x) => Number(x.players)));
@@ -96,6 +148,7 @@ function dash(d: Row): void {
         { name: (v) => String(v || 'Anonymous'), last_seen: (v) => ago(v), first_seen: (v) => when(v), minutes: mins }),
       el('h2', {}, 'Recent activity'), table([['created_at', 'When'], ['name', 'Player'], ['kind', 'Event'], ['game', 'Game']], recent,
         { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') }),
+      el('h2', {}, 'Music playlist'), playlistSection(tracks),
       el('h2', {}, 'My activity (Philstar, not counted above)'),
       owner.devices.length ? table([['platform', 'Device'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['version', 'Version']], owner.devices, { last_seen: (v) => ago(v), minutes: mins }) : el('p', { class: 'msg' }, 'No activity from your own devices yet.'),
       table([['created_at', 'When'], ['platform', 'Device'], ['kind', 'Event'], ['game', 'Game']], owner.recent, { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') })
@@ -113,6 +166,6 @@ async function boot(): Promise<void> {
   if (r.status === 401) { save(null); return loginView('Session expired, sign in again.'); }
   if (r.status === 403 || r.status === 404) { save(null); return loginView('This account is not an admin of Belgica Cards.'); }
   if (r.status !== 200) return loginView(`The server could not load the data (error ${r.status}). Try again in a minute.`);
-  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } dash(r.data as Row); makeCollapsible(app);
+  try { localStorage.setItem('bc.owner', '1'); } catch { /* ignore */ } const pl = await call('bc_playlist', {}).then((x) => x.json()).catch(() => []); dash(r.data as Row, Array.isArray(pl) ? (pl as Track[]) : []); makeCollapsible(app);
 }
 void boot();

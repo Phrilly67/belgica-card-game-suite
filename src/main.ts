@@ -2,7 +2,7 @@ import './ui/style.css';
 import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
-import { music } from './ui/music';
+import { music, refreshPlaylist } from './ui/music';
 import { mountCribbage, mountCribbageSetup, CribbageParams } from './ui/cribbage';
 import { mountSpades, mountSpadesSetup, SpadesParams } from './ui/spades';
 import { mountCanasta, mountCanastaSetup, CanastaParams } from './ui/canasta';
@@ -57,6 +57,7 @@ document.addEventListener('touchend', (e) => {
 }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 startTelemetry();
+void refreshPlaylist();
 window.setTimeout(() => { if (MENU_ROUTES.includes(route)) maybeSuggestInstall(); }, 3500);
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); else music.kick(); }, { passive: true });
 

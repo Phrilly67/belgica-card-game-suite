@@ -4,7 +4,25 @@ import { musicBus, unlockAudio } from './audio';
 
 const FADE = 2.5; // seconds
 /** Tracks that play in every scene, mixed in with the scene's own music. */
-const MIX = ['cool-jazz', 'sneaky-bass', 'dark-ambient', 'lounge-chill', 'chill-hop'].map((n) => new URL(`music/mix/${n}.m4a`, document.baseURI).href);
+const BUILTIN = ['cool-jazz', 'sneaky-bass', 'dark-ambient', 'lounge-chill', 'chill-hop'].map((n) => new URL(`music/mix/${n}.m4a`, document.baseURI).href);
+let MIX: string[] = BUILTIN;
+const PKEY = 'bc.playlist.v1';
+/** The admin-edited playlist (cached for offline use); the built-in tracks are the fallback. */
+try { const c = JSON.parse(localStorage.getItem(PKEY) ?? 'null') as string[] | null; if (Array.isArray(c) && c.length) MIX = c; } catch { /* ignore */ }
+export async function refreshPlaylist(): Promise<void> {
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined, key = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
+  if (!url || !key) return;
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/bc_playlist`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key }, body: '{}' });
+    if (!r.ok) return;
+    const rows = (await r.json()) as { url: string }[];
+    if (!Array.isArray(rows)) return;
+    const list = rows.map((x) => new URL(x.url, document.baseURI).href);
+    if (!list.length) return;
+    localStorage.setItem(PKEY, JSON.stringify(list));
+    MIX = list; // used from the next scene change on
+  } catch { /* offline: keep what we have */ }
+}
 const shuffled = (n: number, avoid = -1): number[] => {
   const a = Array.from({ length: n }, (_, i) => i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
