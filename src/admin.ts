@@ -60,7 +60,7 @@ function table(cols: [string, string, boolean?][], rows: Row[], fmt: Record<stri
 }
 
 function dash(d: Row): void {
-  const t = d.totals as Row, days = d.days as Row[], games = d.games as Row[], players = d.players as Row[], recent = d.recent as Row[];
+  const t = d.totals as Row, days = d.days as Row[], games = d.games as Row[], players = d.players as Row[], recent = d.recent as Row[], byName = (d.by_name ?? []) as Row[], owner = (d.owner ?? { devices: [], recent: [] }) as { devices: Row[]; recent: Row[] };
   const tile = (v: string, l: string): HTMLElement => el('div', { class: 'tile' }, el('b', {}, v), el('span', {}, l));
   const max = Math.max(1, ...days.map((x) => Number(x.players)));
   const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.players} players, ${x.games} games, ${x.minutes} min`, style: `height:${(Number(x.players) / max) * 100}%` }, el('i', {}, String(x.day).slice(8))); return b; }));
@@ -73,10 +73,15 @@ function dash(d: Row): void {
         tile(num(t.sessions), 'Sessions'), tile(num(t.games), 'Games started'), tile(mins(t.minutes), 'Time played')),
       el('h2', {}, 'Active players per day (14 days)'), bars,
       el('h2', {}, 'Games'), table([['game', 'Game'], ['starts', 'Started', true], ['finished', 'Finished', true], ['players', 'Players', true], ['minutes', 'Time', true]], games, { minutes: mins }),
-      el('h2', {}, 'Players'), table([['name', 'Name'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['platform', 'Device'], ['version', 'Version'], ['first_seen', 'First seen']], players,
+      el('h2', {}, 'Activity by player name'), table([['name', 'Name'], ['last_seen', 'Last seen'], ['devices', 'Devices', true], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['favourite', 'Favourite game'], ['first_seen', 'First seen']], byName,
+        { last_seen: (v) => ago(v), first_seen: (v) => when(v), minutes: mins, favourite: (v) => String(v ?? '') }),
+      el('h2', {}, 'Players (devices)'), table([['name', 'Name'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['platform', 'Device'], ['version', 'Version'], ['first_seen', 'First seen']], players,
         { name: (v) => String(v || 'Anonymous'), last_seen: (v) => ago(v), first_seen: (v) => when(v), minutes: mins }),
       el('h2', {}, 'Recent activity'), table([['created_at', 'When'], ['name', 'Player'], ['kind', 'Event'], ['game', 'Game']], recent,
-        { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') })
+        { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') }),
+      el('h2', {}, 'My activity (Phil star, not counted above)'),
+      owner.devices.length ? table([['platform', 'Device'], ['last_seen', 'Last seen'], ['sessions', 'Sessions', true], ['games', 'Games', true], ['minutes', 'Time', true], ['version', 'Version']], owner.devices, { last_seen: (v) => ago(v), minutes: mins }) : el('p', { class: 'msg' }, 'No activity from your own devices yet.'),
+      table([['created_at', 'When'], ['platform', 'Device'], ['kind', 'Event'], ['game', 'Game']], owner.recent, { created_at: (v) => when(v), kind: (v) => ({ open: 'opened the app', game_start: 'started a game', game_end: 'finished a round/game' } as Record<string, string>)[String(v)] ?? String(v), game: (v) => String(v ?? '') })
     ));
 }
 

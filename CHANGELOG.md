@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.39
+- Admin: activity reported per player name; devices using the name "Phil star" are left out of all totals and shown in their own "My activity" section.
+
 ## 0.9.38
 - Admin Home Screen icon is now the Belgica Cards icon with an ADMIN band across the bottom.
 
