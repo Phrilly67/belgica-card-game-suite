@@ -1,12 +1,13 @@
 // Hearts over the table: one device (the host) owns the HState, every seat only ever receives its own HView.
 // Seats and channels are inherited from the family-table lobby (TableHost.handoff / TableClient.detach).
+import { aiNames } from '../core/ainames';
 import { randomSeed } from '../core/cards';
 import { HState, HView, applyPass, applyPlay, choosePass, choosePlay, newRound, nextRound, viewFor } from '../games/hearts/engine';
 import type { Look, Seat } from './table';
 import { Channel, Msg, newId } from './transport';
 
 export type HAction = { t: 'pass'; ids: string[] } | { t: 'play'; id: string };
-export const H_AI_NAMES = ['Tante Martine', 'Oom Gaston', 'Juf Annelies'];
+
 
 export interface HostSetup { room: string; hostId: string; seats: Seat[]; channels: Channel[]; look: Look | null; target: number }
 export interface HSnapshot { seats: Seat[]; state: HState | null; target: number }
@@ -34,7 +35,7 @@ export class HeartsHost {
   static solo(name: string, target: number, snapshot?: HSnapshot): HeartsHost {
     const hostId = newId();
     const seats: Seat[] = [{ kind: 'human', name, clientId: hostId, token: newId(24), connected: true },
-      ...H_AI_NAMES.map((n) => ({ kind: 'ai' as const, name: n, connected: true }))];
+      ...aiNames().map((n) => ({ kind: 'ai' as const, name: n, connected: true }))];
     const h = new HeartsHost({ room: 'solo', hostId, seats, channels: [], look: null, target }, snapshot);
     if (snapshot) { h.seats[0] = { ...h.seats[0], clientId: hostId, kind: 'human', connected: true, name }; }
     return h;
@@ -50,7 +51,7 @@ export class HeartsHost {
   /** fill empty seats with computer players, deal and (after a short pause so guests have arrived) tell everybody */
   begin(): void {
     let k = 0;
-    this.seats.forEach((s, i) => { if (s.kind === 'open') this.seats[i] = { kind: 'ai', name: H_AI_NAMES[k++ % 3], connected: true }; });
+    this.seats.forEach((s, i) => { if (s.kind === 'open') this.seats[i] = { kind: 'ai', name: aiNames()[k++ % 3], connected: true }; });
     this.state = newRound(randomSeed(), 1, [0, 0, 0, 0], this.target);
     this.aiPass();
     this.changed();

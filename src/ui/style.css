@@ -411,3 +411,7 @@ h2.title { font-family: var(--serif); font-size: 26px; margin: 0; letter-spacing
 .invstate { display: inline-flex; align-items: center; gap: 8px; }
 .invstate .inv-declined, .invstate .inv-failed, .invstate .inv-expired { color: #ffb4a8; }
 .invstate .inv-delivered, .invstate .inv-accepted { color: var(--gold); }
+/* Shithead: your face-down cards glow when it is time to turn one */
+.card.pulse .back { box-shadow: 0 0 0 2.5px var(--gold), 0 0 14px rgba(255, 215, 120, .7); animation: pulsegold 1.2s ease-in-out infinite; }
+@keyframes pulsegold { 50% { box-shadow: 0 0 0 2.5px var(--gold), 0 0 24px rgba(255, 215, 120, 1); } }
+@media (prefers-reduced-motion: reduce) { .card.pulse .back { animation: none; } }

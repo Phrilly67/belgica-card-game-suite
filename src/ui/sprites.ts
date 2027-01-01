@@ -135,11 +135,15 @@ export class SpriteLayer {
     const dist = fromX === undefined || fromY === undefined ? 0 : Math.hypot(p.x - fromX, p.y - fromY);
     clearTimeout(e.landTimer);
     if (!p.instant && !reduce && dist > 2) {
+      const nudge = dist < 90 && p.up !== false; // small slides (e.g. lifting a selected card in a fan) keep their stacking place
       const ms = Math.round(Math.min(720, 340 + dist * 0.55));
       el.style.transitionDuration = `${ms}ms`;
       e.flip.style.transitionDuration = `${Math.max(380, Math.round(ms * 0.9))}ms`;
-      el.style.zIndex = String(20000 + p.z);
-      e.landTimer = window.setTimeout(() => { el.style.zIndex = String(p.z); }, ms + (p.delay ?? 0) + 30);
+      if (nudge) el.style.zIndex = String(p.z);
+      else {
+        el.style.zIndex = String(20000 + p.z);
+        e.landTimer = window.setTimeout(() => { el.style.zIndex = String(p.z); }, ms + (p.delay ?? 0) + 30);
+      }
     } else {
       el.style.transitionDuration = '';
       e.flip.style.transitionDuration = '';

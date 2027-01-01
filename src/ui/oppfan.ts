@@ -2,11 +2,13 @@
 import type { SpriteLayer } from './sprites';
 
 export const OPP_FAN = 0.42;
+/** gap between neighbouring cards in an opponent's fan, as a share of one visible card width: wide enough to count the cards at a glance */
+export const OPP_STEP = 0.62;
 export interface Geo { W: number; H: number; cw: number; ch: number; m: number }
 export interface FanSpot { cx: number; cy: number; axis: 'h' | 'v'; side: 'top' | 'left' | 'right'; maxSpan?: number }
 
 /** half the length of a full 13-card fan (used to park piles clear of it) */
-export const fanHalf = (L: Geo): number => (L.cw * OPP_FAN * (12 * 0.3 + 1)) / 2;
+export const fanHalf = (L: Geo): number => (L.cw * OPP_FAN * (12 * OPP_STEP + 1)) / 2;
 /** seats 1 = West (left), 2 = North (top), 3 = East (right) */
 export function seatFan(seat: number, L: Geo, sideY = 0.3): FanSpot {
   if (seat === 1) return { cx: L.m + (L.ch * OPP_FAN) / 2 + 2, cy: L.H * sideY, axis: 'v', side: 'left' };
@@ -18,7 +20,7 @@ export const fanOrigin = (f: FanSpot, L: Geo): { x: number; y: number } => ({ x:
 
 export function drawFan(layer: SpriteLayer, keep: Set<string>, prefix: string, count: number, f: FanSpot, L: Geo, from?: { x: number; y: number }, delayEach = 0): void {
   const vw = L.cw * OPP_FAN;
-  const st = f.maxSpan ? Math.min(vw * 0.3, Math.max(2, (f.maxSpan - vw) / Math.max(1, count - 1))) : vw * 0.3;
+  const st = f.maxSpan ? Math.min(vw * OPP_STEP, Math.max(2, (f.maxSpan - vw) / Math.max(1, count - 1))) : vw * OPP_STEP;
   for (let k = 0; k < count; k++) {
     const t = count > 1 ? k / (count - 1) - 0.5 : 0;
     const off = (k - (count - 1) / 2) * st;

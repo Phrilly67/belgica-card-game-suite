@@ -1,4 +1,5 @@
 // Welcome, game selection, Rummy setup, join, deck gallery, settings and statistics screens.
+import { AI_NAME_MAX, DEFAULT_AI_NAMES, aiName, setAiName } from '../core/ainames';
 import { PERSONALITIES } from '../games/rummy/ai';
 import { backUrl, faceUrl, getDeck, listPickableDecks, preloadDeck } from '../decks/registry';
 import { Screen, h } from './dom';
@@ -11,6 +12,7 @@ import { hasSavedTrumps } from './trumps';
 import { RULES } from './rules';
 import { hasSavedBridge } from './bridge';
 import { hasSavedRush } from './rush';
+import { hasSavedShithead } from './shithead';
 import { hasSavedRummy } from './rummy';
 import { Settings, onSettings, settings, update } from './settings';
 import { getStats } from './stats';
@@ -149,7 +151,8 @@ export function mountGames(nav: Nav): Screen {
         live('Spider', hasSavedSol('spider') ? 'Your game is waiting.' : 'Build eight runs from King to Ace. One, two or four suits.', hasSavedSol('spider') ? 'Continue' : 'Play', () => nav.go('spider', { resume: hasSavedSol('spider') }), 'spider'),
         live('FreeCell', hasSavedSol('freecell') ? 'Your game is waiting.' : 'Every deal can be won. Four free cells, no luck needed.', hasSavedSol('freecell') ? 'Continue' : 'Play', () => nav.go('freecell', { resume: hasSavedSol('freecell') }), 'freecell'),
         live('Contract Bridge', hasSavedBridge() ? 'Your board is waiting.' : 'Bid and play with North against West and East.', hasSavedBridge() ? 'Continue' : 'Play', () => nav.go('bridge', { resume: hasSavedBridge() }), 'bridge'),
-        live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own colour-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
+        live('Shithead', hasSavedShithead() ? 'Your game is waiting.' : 'Three cards down, three up, three in hand. Get rid of them all — the last one left is the Shithead. 2–4 players.', hasSavedShithead() ? 'Continue' : 'Play', () => nav.go('shithead', { resume: hasSavedShithead() }), 'shithead'),
+        live('UNO', hasSavedRush() ? 'Your match is waiting.' : 'Our own suit-matching game for 2–4. Down to one card? Call Uno! within 5 seconds or draw 2.', hasSavedRush() ? 'Continue' : 'Play', () => nav.go('rush', { resume: hasSavedRush() }), 'rush')),
       h('div', { class: 'stack', style: 'margin:0 auto 24px' },
         h('button', { class: 'btn', onclick: () => nav.go('join') }, 'Join a family table'),
         h('div', { style: 'display:flex;gap:10px' },
@@ -270,6 +273,10 @@ export function mountSettings(nav: Nav): Screen {
     sw('Low-power mode', 'No ambient animation, lighter shadows (older phones)', 'lowPower'),
     sw('Christmas jester', 'Occasional comments from a friendly fool', 'jester'),
     sw('Large corner index', 'Bigger rank & suit on illustrated decks, for small screens', 'bigIndex'),
+    h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Computer players'),
+    h('p', { class: 'note', style: 'margin:0 0 8px' }, 'Rename the players you play against. Leave a name empty to go back to the original. New games use the new names.'),
+    ...DEFAULT_AI_NAMES.map((def, i) => h('div', { class: 'field' }, h('div', {}, `Computer player ${i + 1}`, h('small', {}, `Originally ${def}`)),
+      h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: String(AI_NAME_MAX), placeholder: def, value: aiName(i) === def ? '' : aiName(i), onchange: (e: Event) => setAiName(i, (e.target as HTMLInputElement).value) }))),
     h('div', { class: 'eyebrow', style: 'text-align:left;margin:20px 0 6px' }, 'Family & friends'),
     h('div', { class: 'field' }, h('div', {}, 'Your name', h('small', {}, 'Shown in Friends online and at tables')),
       h('input', { class: 'codeinput', style: 'font-size:18px;letter-spacing:.05em;width:170px', maxlength: '20', placeholder: 'Guest', value: settings().playerName, onchange: (e: Event) => update({ playerName: (e.target as HTMLInputElement).value.trim() }) })),
@@ -299,6 +306,7 @@ export function mountStats(nav: Nav): Screen {
     ...(s.freecell ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'FreeCell'), row('Games won', `${s.freecell.won} of ${s.freecell.played}`)] : []),
     ...(s.spider ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Spider'), row('Games won', `${s.spider.won} of ${s.spider.played}`)] : []),
     ...(s.bridge ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Contract Bridge'), row('Boards played', String(s.bridge.boards)), row('Contracts made', String(s.bridge.made))] : []),
+    ...(s.shithead ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'Shithead'), row('Games played', String(s.shithead.games)), row('Times the Shithead', String(s.shithead.shithead))] : []),
     ...(s.rush ? [h('div', { class: 'eyebrow', style: 'text-align:left;margin-top:20px' }, 'UNO'), row('Rounds won', `${s.rush.roundsWon} of ${s.rush.rounds}`), row('Matches won', String(s.rush.matchesWon))] : []),
     h('p', { class: 'note', style: 'margin-top:18px' }, 'Stored on this device only. Family leaderboards need accounts (planned).')));
   return { el: root, destroy: () => env.destroy() };

@@ -1,9 +1,9 @@
-// UNO (Belgica): an original colour-matching shedding game for 2-4 players, played with a standard deck + 2 jokers.
-// Match the colour (suit) or the rank of the top card. Specials:  A = wild (name a colour) · 7 = next player draws 2 and misses a turn
-// J = skip · Q = reverse · Joker = Colour Storm (name a colour, everyone else draws 1).  Down to ONE card? You must call "Uno!" within 5 seconds or you draw 2.
+// UNO (Belgica): an original suit-matching shedding game for 2-4 players, played with a standard deck + 2 jokers.
+// Match the suit or the rank of the top card. Specials:  A = wild (name a suit) · 7 = next player draws 2 and misses a turn
+// J = skip · Q = reverse · Joker = Suit Storm (name a suit, everyone else draws 1).  Down to ONE card? You must call "Uno!" within 5 seconds or you draw 2.
 import { Card, Suit, cardFromId, mulberry32, shuffle, standardDeck } from '../../core/cards';
 
-export const SUIT_NAMES: Record<Suit, string> = { S: 'Black', H: 'Red', D: 'Orange', C: 'Green' };
+export const SUIT_NAMES: Record<Suit, string> = { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs' };
 export interface RState {
   n: number; hands: Card[][]; draw: Card[]; discard: Card[]; turn: number; dir: 1 | -1; colour: Suit; pending: number; drewThis: boolean;
   phase: 'play' | 'ended'; winner: number | null; roundPts: number; scores: number[]; target: number; round: number; seed: number; version: number; last: string;
@@ -101,7 +101,7 @@ export function applyAction(s: RState, seat: number, a: RAction, name = (p: numb
   if (c.rank === 7 && !isJoker(c)) { take(n, next, 2); msg += ` · ${name(next)} draws 2 and misses a turn`; next = step(n, seat, 2); }
   else if (!isJoker(c) && c.rank === 11) { next = step(n, seat, 2); msg += ' · skip'; }
   else if (!isJoker(c) && c.rank === 12) { n.dir = (n.dir * -1) as 1 | -1; next = n.n === 2 ? seat : step(n, seat); msg += ' · reverse'; }
-  else if (isJoker(c)) { for (let p = 0; p < n.n; p++) if (p !== seat) take(n, p, 1); msg += ` · COLOUR STORM: ${SUIT_NAMES[n.colour]}, everyone draws 1`; }
+  else if (isJoker(c)) { for (let p = 0; p < n.n; p++) if (p !== seat) take(n, p, 1); msg += ` · SUIT STORM: ${SUIT_NAMES[n.colour]}, everyone draws 1`; }
   else if (c.rank === 1) msg += ` · ${SUIT_NAMES[n.colour]}`;
   if (n.hands[seat].length === 1 && !a.bel) n.owes = seat; // five seconds to call Uno!
   if (!n.hands[seat].length) {

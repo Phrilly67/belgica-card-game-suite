@@ -128,6 +128,13 @@ export const sfx = {
     tone(150, 0.06, 0.12);
   },
   deal: () => burst({ freq: 3000, q: 0.9, dur: 0.06, gain: 0.35 }),
+  /** a card rustling onto the table: a quick, slightly different papery swish every time */
+  rustle: () => {
+    const f = 2400 + Math.random() * 2200;
+    burst({ freq: f, q: 0.6, dur: 0.07, gain: 0.5 });
+    burst({ freq: f * 1.35, q: 0.9, dur: 0.05, gain: 0.3, delay: 0.028 });
+    burst({ freq: 1200 + Math.random() * 600, q: 0.8, dur: 0.05, gain: 0.25, type: 'lowpass', delay: 0.05 });
+  },
   select: () => tone(880, 0.05, 0.05),
   error: () => tone(130, 0.14, 0.2, 0, 'sfx', 'triangle'),
   meld: () => {

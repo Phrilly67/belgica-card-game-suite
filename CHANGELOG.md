@@ -10,6 +10,61 @@ Multiplayer reliability (Issue #1).
 - Join links: the pending room survives onboarding, the name fills in after registration, codes are normalised and validated (exactly 4 characters from the code alphabet, never truncated). Clearer wording: "Share Belgica Cards" (the app) vs "Invite to this table"; table code vs family code.
 - The table screen stays neutral ("Family table") until a game is chosen, and gameplay buttons are hidden while waiting.
 
+## 0.9.36
+- Admin dashboard at /admin.html (email-code sign-in, admin users only): players, last seen, sessions, games and minutes played, per-game stats, 14-day activity, recent events.
+- Anonymous usage tracking (random device id + chosen name + app opens, game starts/finishes, active minutes) stored in the belgica schema of the existing Supabase project; migration 0002.
+
+## 0.9.35
+- Music: the Christmas tracks are removed; only the five new tracks play (shuffled, endless).
+
+## 0.9.34
+- Music: five new tracks (cool jazz, sneaky bass, dark ambient, lounge chill, chill hop) join the scene music; all tracks play in random order, endlessly (reshuffled after every full round, never the same track twice in a row).
+
+## 0.9.33
+- Shithead Swedish move: you can now turn over the top deck card on any turn, also onto a pile. If it is too low you pick up the whole pile including that card.
+
+## 0.9.32
+- Settings (deck, card back, scene, names, volumes), stats and saved games are now also backed up in IndexedDB and restored automatically if the phone clears the app's storage; the app asks the browser to keep its storage.
+
+## 0.9.31
+- Shithead: burned cards now stay on the table as a face-down 'Burned' pile with a count, instead of flying off screen.
+
+## 0.9.30
+- Shithead: when the pile is empty you may tap the deck to turn over its top card and play it (Swedish move).
+- Shithead: tapping a selected card again now deselects it; only the Play button plays.
+
+## 0.9.29
+- Hearts, Trumps, Bridge: won tricks are laid one card per trick, alternately upright and crosswise, so you can count them at a glance.
+- Trumps round summary uses the (renamed) computer players' names instead of fixed ones.
+
+## 0.9.28
+- Shithead: before play starts you can swap cards between your hand and your face-up cards (tap a hand card, then the face-up card; press Ready). The computer players swap too. Rules text says face-down cards are played only after all other cards are gone.
+- Reduce motion: dealing delays are skipped in every game.
+
+## 0.9.27
+- UNO: cards are named by suit (Spades, Hearts, Diamonds, Clubs) everywhere — table label, messages, suit picker and rules — instead of colours. "Colour Storm" is now "Suit Storm".
+
+## 0.9.26
+- New game: Shithead (2–4 players, Philip's house rules): 3 down, 3 up, 3 in hand; 2, 5, 7 and 10 are special; four of a kind burns; pick-up, blind play from the face-down cards, last player left is the Shithead. Computer players, rules and stats included.
+- Shithead is dealt card by card, laid next to each other, with a rustle sound for every card.
+
+## 0.9.25
+- Gin Rummy: when a hand ends, both hands are laid face up on the table one card at a time (winner first, melds then leftover cards) before the score box appears.
+- Rummy: when someone goes out, the other players' leftover cards are turned face up and laid out one by one before the score box.
+
+## 0.9.24
+- Settings → Computer players: rename the three computer players (Tante Martine, Oom Gaston, Juf Annelies). Used in Trumps, Hearts, UNO, Rummy and Gin from the next new game; empty restores the original.
+
+## 0.9.23
+- Two brighter Belgian-flag card backs in every deck: "Belgica Bright" (vivid black/yellow/red) and "Belgica Sunny" (softer, lighter).
+- Opponents' face-down hands (Trumps, Hearts, Bridge, Rummy) are fanned out wider so you can count their cards at a glance.
+
+## 0.9.22
+- All games: tapping a card in your hand now just slides it up in place, instead of briefly jumping on top of the neighbouring cards.
+
+## 0.9.21
+- Rummy: add cards to melds already on the table more easily — select one or several cards and tap a meld (it glows when they fit); tapping a meld that doesn't fit now explains why.
+
 ## 0.9.20
 - Removed the Christmas Gold deck (wrong deck). The High-Visibility Christmas deck you sent is already installed as "Belgica Christmas High-Visibility" (identical card for card).
 

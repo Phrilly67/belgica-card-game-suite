@@ -3,6 +3,7 @@ import { getDeck, loadInstalledDecks, preloadDeck } from './decks/registry';
 import { unlockAudio } from './ui/audio';
 import { defaultEnv, hasScene, loadScenes } from './ui/env';
 import { music } from './ui/music';
+import { startTelemetry, trackRoute } from './core/telemetry';
 import { Screen } from './ui/dom';
 import { mountKlondike } from './ui/klondike';
 import { GinParams, mountGin } from './ui/gin';
@@ -11,6 +12,7 @@ import { HeartsParams, mountHearts } from './ui/hearts';
 import { TrumpsParams, mountTrumps } from './ui/trumps';
 import { BridgeParams, mountBridge } from './ui/bridge';
 import { RushParams, mountRush } from './ui/rush';
+import { ShitheadParams, mountShithead } from './ui/shithead';
 import { mountDecks, mountGames, mountHome, mountJoin, mountRummySetup, mountSettings, mountStats } from './ui/menus';
 import { Nav, Route } from './ui/nav';
 import { RummyParams, mountRummy } from './ui/rummy';
@@ -48,11 +50,13 @@ document.addEventListener('touchend', (e) => {
   lastTouchEnd = now;
 }, { passive: false });
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+startTelemetry();
 window.addEventListener('pointerdown', () => { unlockAudio(); if (settings().vMusic > 0) music.start(); }, { once: true, passive: true });
 
 const nav: Nav = {
   go(next: Route, params: Record<string, unknown> = {}): void {
     route = next;
+    trackRoute(next);
     current?.destroy();
     current?.el.remove();
     let s: Screen;
@@ -67,6 +71,7 @@ const nav: Nav = {
       case 'trumps': s = mountTrumps(nav, params as TrumpsParams); break;
       case 'bridge': s = mountBridge(nav, params as BridgeParams); break;
       case 'rush': s = mountRush(nav, params as RushParams); break;
+      case 'shithead': s = mountShithead(nav, params as ShitheadParams); break;
       case 'rummy': s = mountRummy(nav, params as RummyParams); break;
       case 'decks': s = mountDecks(nav); break;
       case 'settings': s = mountSettings(nav); break;

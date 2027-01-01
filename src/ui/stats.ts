@@ -1,3 +1,4 @@
+import { trackResult } from '../core/telemetry';
 export interface Stats {
   klondike: { played: number; won: number; bestScore: number; bestTime: number };
   rummy: { rounds: number; roundsWon: number; matchesWon: number };
@@ -7,6 +8,7 @@ export interface Stats {
   hearts?: { rounds: number; matchesWon: number };
   trumps?: { rounds: number; roundsWon: number; matchesWon: number };
   bridge?: { boards: number; made: number };
+  shithead?: { games: number; shithead: number };
   rush?: { rounds: number; roundsWon: number; matchesWon: number };
 }
 const KEY = 'bc.stats.v1';
@@ -22,6 +24,7 @@ export function getStats(): Stats {
   }
 }
 export function mutateStats(fn: (s: Stats) => void): void {
+  trackResult();
   const s = getStats();
   fn(s);
   try {
