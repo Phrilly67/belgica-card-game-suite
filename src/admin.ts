@@ -30,6 +30,14 @@ function loginView(note = ''): void {
   const btn = el('button', {}, 'Send sign-in code');
   const code = el('input', { inputmode: 'numeric', placeholder: '6-digit code', autocomplete: 'one-time-code', style: 'display:none' }) as HTMLInputElement;
   const go = el('button', { style: 'display:none' }, 'Sign in');
+  const pw = el('input', { type: 'password', placeholder: 'Password (if you set one)', autocomplete: 'current-password' }) as HTMLInputElement;
+  const pgo = el('button', { class: 'ghost' }, 'Sign in with password');
+  pgo.onclick = async (): Promise<void> => {
+    msg.className = 'msg'; msg.textContent = 'Checking…';
+    const r = await auth('token', { email: email.value.trim(), password: pw.value }, '?grant_type=password');
+    if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'Wrong email or password. Use the emailed code instead.'; return; }
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
+  };
   btn.onclick = async (): Promise<void> => {
     msg.className = 'msg'; msg.textContent = 'Sending…';
     const r = await auth('otp', { email: email.value.trim(), create_user: false });
@@ -45,7 +53,7 @@ function loginView(note = ''): void {
     save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) });
     void boot();
   };
-  app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin'), email, btn, code, go, msg));
+  app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin'), email, pw, pgo, el('div', { class: 'msg' }, 'or get a code by email:'), btn, code, go, msg));
 }
 
 const num = (n: unknown): string => Number(n ?? 0).toLocaleString('en-GB');
@@ -66,9 +74,17 @@ function dash(d: Row): void {
   const max = Math.max(1, ...days.map((x) => Number(x.players)));
   const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.players} players, ${x.games} games, ${Number(x.minutes).toFixed(1)} min`, style: `height:${(Number(x.players) / max) * 100}%` }, el('i', {}, String(x.day).slice(8))); return b; }));
   const out = el('button', { class: 'ghost' }, 'Sign out'); out.onclick = (): void => { save(null); loginView(); };
+  const setpw = el('button', { class: 'ghost' }, 'Set password'); setpw.onclick = async (): Promise<void> => {
+    const a = window.prompt('Choose a password (at least 10 characters):'); if (!a) return;
+    if (a.length < 10) { window.alert('Too short: use at least 10 characters.'); return; }
+    const b = window.prompt('Type it again to confirm:'); if (a !== b) { window.alert('The two passwords differ. Nothing was changed.'); return; }
+    const sess = load(); if (!sess) return;
+    const r = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${sess.access_token}` }, body: JSON.stringify({ password: a }) });
+    window.alert(r.ok ? 'Password saved. You can now sign in with email and password.' : 'The password could not be saved (it may be too weak). Try a longer one.');
+  };
   const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
   app.replaceChildren(
-    el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, ref, ' ', out)),
+    el('header', {}, el('h1', {}, 'Belgica Cards · Admin'), el('div', {}, setpw, ' ', ref, ' ', out)),
     el('main', {},
       el('div', { class: 'grid' }, tile(num(t.players), 'Players (devices)'), tile(num(t.active_24h), 'Active 24 h'), tile(num(t.active_7d), 'Active 7 days'), tile(num(t.new_7d), 'New this week'),
         tile(num(t.sessions), 'Sessions'), tile(num(t.games), 'Games started'), tile(mins(t.minutes), 'Time played')),

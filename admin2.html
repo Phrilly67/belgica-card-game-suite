@@ -15,7 +15,7 @@
   :root { --bg:#0b1020; --card:#141b33; --gold:#e3c26d; --txt:#f2ead6; --mut:#9aa3bd; --line:#27304f; --ok:#6fcf97; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.4 -apple-system, system-ui, Segoe UI, sans-serif; padding:env(safe-area-inset-top) 0 40px; }
-  header { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
+  header { flex-wrap:wrap; gap:8px; display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
   h1 { font:600 18px Georgia, serif; color:var(--gold); margin:0; letter-spacing:.04em; }
   main { max-width:980px; margin:0 auto; padding:14px 14px 0; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }

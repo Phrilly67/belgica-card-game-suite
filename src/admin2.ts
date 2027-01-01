@@ -45,6 +45,14 @@ function loginView(note = ''): void {
   const btn = el('button', {}, 'Send sign-in code');
   const code = el('input', { inputmode: 'numeric', placeholder: 'Code from the email', autocomplete: 'one-time-code', style: 'display:none' }) as HTMLInputElement;
   const go = el('button', { style: 'display:none' }, 'Sign in');
+  const pw = el('input', { type: 'password', placeholder: 'Password (if you set one)', autocomplete: 'current-password' }) as HTMLInputElement;
+  const pgo = el('button', { class: 'ghost' }, 'Sign in with password');
+  pgo.onclick = async (): Promise<void> => {
+    msg.className = 'msg'; msg.textContent = 'Checking…';
+    const r = await auth('token', { email: email.value.trim(), password: pw.value }, '?grant_type=password');
+    if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'Wrong email or password. Use the emailed code instead.'; return; }
+    save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
+  };
   btn.onclick = async (): Promise<void> => {
     msg.className = 'msg'; msg.textContent = 'Sending…';
     const r = await auth('otp', { email: email.value.trim(), create_user: false });
@@ -58,7 +66,7 @@ function loginView(note = ''): void {
     if (!r.ok || !r.data.access_token) { msg.className = 'msg err'; msg.textContent = 'That code did not work.'; return; }
     save({ access_token: String(r.data.access_token), refresh_token: String(r.data.refresh_token) }); void boot();
   };
-  app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin v2'), email, btn, code, go, msg));
+  app.replaceChildren(el('div', { class: 'login' }, el('h1', {}, 'Belgica Cards · Admin v2'), email, pw, pgo, el('div', { class: 'msg' }, 'or get a code by email:'), btn, code, go, msg));
 }
 
 function table(cols: [string, string, boolean?][], rows: Row[], fmt: Record<string, (v: unknown, r: Row) => string> = {}): HTMLElement {
@@ -96,6 +104,14 @@ function dash(d: Row, players: Row[], from: Date, to: Date): void {
   const env = el('select', {}, ...[['all', 'All builds'], ['production', 'Production'], ['preview', 'Previews']].map(([v, l]) => { const o = el('option', { value: v }, l) as HTMLOptionElement; o.selected = v === envSel; return o; })) as HTMLSelectElement;
   env.onchange = (): void => { envSel = env.value; void boot(); };
   const out = el('button', { class: 'ghost' }, 'Sign out'); out.onclick = (): void => { save(null); loginView(); };
+  const setpw = el('button', { class: 'ghost' }, 'Set password'); setpw.onclick = async (): Promise<void> => {
+    const a = window.prompt('Choose a password (at least 10 characters):'); if (!a) return;
+    if (a.length < 10) { window.alert('Too short: use at least 10 characters.'); return; }
+    const b = window.prompt('Type it again to confirm:'); if (a !== b) { window.alert('The two passwords differ. Nothing was changed.'); return; }
+    const sess = load(); if (!sess) return;
+    const r = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${sess.access_token}` }, body: JSON.stringify({ password: a }) });
+    window.alert(r.ok ? 'Password saved. You can now sign in with email and password.' : 'The password could not be saved (it may be too weak). Try a longer one.');
+  };
   const ref = el('button', { class: 'ghost' }, 'Refresh'); ref.onclick = (): void => { void boot(); };
   const csvEv = el('button', { class: 'ghost' }, 'Events CSV'); csvEv.onclick = async (): Promise<void> => {
     const r = await call(`${NS}_admin_events`, { p_from: from.toISOString(), p_to: to.toISOString(), p_limit: 1000, p_offset: 0 });
@@ -106,7 +122,7 @@ function dash(d: Row, players: Row[], from: Date, to: Date): void {
   const bars = el('div', { class: 'bars' }, ...days.map((x) => { const b = el('div', { class: 'bar', title: `${x.day}: ${x.installations} devices, ${x.games} games, ${d1(x.minutes)} min`, style: `height:${(Number(x.installations) / max) * 100}%` }); if (days.length <= 16) b.append(el('i', {}, String(x.day).slice(8))); return b; }));
   const kv = (o: Row): string => Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(', ') || '–';
   app.replaceChildren(
-    el('header', {}, el('h1', {}, 'Belgica Cards · Admin v2'), el('div', {}, ref, ' ', out)),
+    el('header', {}, el('h1', {}, 'Belgica Cards · Admin v2'), el('div', {}, setpw, ' ', ref, ' ', out)),
     el('main', {},
       el('div', { class: 'bar-row' }, sel, env, csvEv, csvPl, el('span', { class: 'msg' }, `${NS} · ${when(from)} – ${when(to)} · ${num(t.currently_active)} online now`)),
       el('div', { class: 'grid' }, tile(num(t.installations), 'Devices active'), tile(num(t.new_installations), 'New devices'), tile(num(t.returning), 'Returning'),
